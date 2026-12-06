@@ -119,7 +119,7 @@ test('highlight_nodes 能处理当前视角之外的合法节点', async ({ page
 test('无选中节点时，Copilot 请求里带的是详细知识而不是节点名列表', async ({ page }) => {
   await page.goto('/')
   await page.getByTestId('tab-copilot').click()
-  await page.getByTestId('copilot-input').fill('__ctxprobe__ 9.9 元工具包与免费观众、工具商')
+  await page.getByTestId('copilot-input').fill('__ctxprobe__ 9.9 元工具包与免费观众、工具商，Token 和平台积分的区别')
   await page.getByTestId('copilot-send').click()
 
   const reply = page.locator('.msg.assistant').last()
@@ -133,4 +133,6 @@ test('无选中节点时，Copilot 请求里带的是详细知识而不是节点
   expect(probe.profileFields).toBe(true)
   expect(probe.chain).toBe(true)
   expect(probe.certainty).toBe(true)
+  // 新增知识：概念辨析也要进入模型上下文
+  expect(probe.contrast).toBe(true)
 })

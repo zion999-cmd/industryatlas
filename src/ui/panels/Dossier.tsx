@@ -70,6 +70,9 @@ function EntityDossier({
     .filter((f) => fieldValue(f, entity.profile?.[f]) !== null)
 
   const relations = [...(atlas.outgoing.get(entity.id) ?? []), ...(atlas.incoming.get(entity.id) ?? [])]
+  const relatedContrasts = (atlas.domain.contrasts ?? []).filter((contrast) =>
+    contrast.items.some((item) => item.entityId === entity.id),
+  )
 
   return (
     <div data-testid="dossier">
@@ -155,6 +158,39 @@ function EntityDossier({
                 >
                   {entityName(atlas, id)}
                 </button>
+              ))}
+            </div>
+          </>
+        ) : null}
+
+        {relatedContrasts.length > 0 ? (
+          <>
+            <h4 className="sub-title">与相近概念的区别</h4>
+            <div className="contrast-list">
+              {relatedContrasts.map((contrast) => (
+                <div className="contrast-card" key={contrast.id}>
+                  <div className="contrast-title">{contrast.title}</div>
+                  <div className="contrast-question">{contrast.question}</div>
+                  {contrast.items.map((item) => (
+                    <div
+                      className={`contrast-item ${item.entityId === entity.id ? 'is-self' : ''}`}
+                      key={`${contrast.id}-${item.label}`}
+                    >
+                      {item.entityId && item.entityId !== entity.id ? (
+                        <button
+                          className="contrast-label"
+                          onClick={() => focusNode(atlas, state, dispatch, item.entityId!)}
+                        >
+                          {item.label}
+                        </button>
+                      ) : (
+                        <span className="contrast-label">{item.label}</span>
+                      )}
+                      <span className="contrast-text">{item.distinction}</span>
+                    </div>
+                  ))}
+                  {contrast.summary ? <div className="contrast-summary">{contrast.summary}</div> : null}
+                </div>
               ))}
             </div>
           </>

@@ -19,6 +19,8 @@ function replyFor(question, system = '') {
       chain: system.includes('经营链路'),
       brief: system.includes('【知识简报】'),
       certainty: system.includes('事实性质'),
+      contrast: system.includes('概念辨析（易混概念的真实区别）'),
+      market: system.includes('交易市场'),
     }
     return {
       reply: `PROBE ${JSON.stringify(probe)}`,
@@ -100,6 +102,11 @@ const server = createServer((req, res) => {
       }),
     )
   })
+})
+
+server.on('error', (error) => {
+  console.error(`mock model failed on port ${port}: ${error.message}`)
+  process.exit(1)
 })
 
 server.listen(port, '127.0.0.1', () => {

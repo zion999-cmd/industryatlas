@@ -171,7 +171,7 @@ export function buildKnowledgeBrief(
   options: BriefOptions = {},
 ): KnowledgeBrief {
   const budget = options.budget ?? 9000
-  const maxEntities = options.maxEntities ?? 7
+  const maxEntities = options.maxEntities ?? 8
   const maxRelations = options.maxRelations ?? 8
 
   const seeds = [
@@ -218,6 +218,20 @@ export function buildKnowledgeBrief(
     }
   }
   if (pathLines.length > 0) parts.push(`### 与该问题相关的认知路径\n${pathLines.join('\n')}`)
+
+  // 概念辨析：小白最容易混的相近概念，必须把区别一起给模型
+  const contrastLines: string[] = []
+  for (const contrast of atlas.domain.contrasts ?? []) {
+    const hit = contrast.items.some((item) => item.entityId && chosen.some((e) => e.id === item.entityId))
+    const mentioned = contrast.items.some((item) => question.includes(item.label))
+    if (!hit && !mentioned) continue
+    const items = contrast.items.map((item) => `${item.label}＝${clamp(item.distinction, 90)}`).join('；')
+    contrastLines.push(`- ${contrast.title}：${items}${contrast.summary ? `（一句话：${contrast.summary}）` : ''}`)
+    if (contrastLines.length >= 6) break
+  }
+  if (contrastLines.length > 0) {
+    parts.push(`### 概念辨析（易混概念的真实区别）\n${contrastLines.join('\n')}`)
+  }
 
   return {
     text: parts.join('\n\n'),

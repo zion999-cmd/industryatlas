@@ -67,6 +67,7 @@ export const meta: DomainMeta = {
     { id: 'risk', label: '风险与控制', en: 'Risk & Control', summary: '什么会让这门生意突然归零', color: '#fb7185' },
     { id: 'cross', label: '横切体系', en: 'Cross-cutting', summary: '贯穿全产业的规则与配套', color: '#94a3b8' },
     { id: 'value', label: '价值网络', en: 'Value Network', summary: '内容、资金、技术、信息、权利、风险怎么流动', color: '#38bdf8' },
+    { id: 'market', label: '交易市场', en: 'Markets', summary: '谁在买卖什么、按什么计价', color: '#c084fc' },
   ],
   entityTypes: [
     {
@@ -139,6 +140,30 @@ export const meta: DomainMeta = {
     { id: 'concept', label: '概念', glyph: '◯', dossierFields: ['what', 'why', 'relatedConcepts'] },
     { id: 'audience', label: '观众', glyph: '◉', dossierFields: ['what', 'whoPays', 'inputs', 'outputs', 'economics'] },
     { id: 'governance', label: '规则 / 治理', glyph: '§', dossierFields: ['what', 'why', 'whoProduces', 'whoUses', 'risks'] },
+    {
+      id: 'market',
+      label: '交易市场',
+      glyph: '⇄',
+      dossierFields: ['what', 'why', 'whoPays', 'pricing', 'economics', 'risks'],
+    },
+    {
+      id: 'product_role',
+      label: '产品职能',
+      glyph: '◈',
+      dossierFields: ['what', 'why', 'whoPays', 'economics', 'risks'],
+    },
+    {
+      id: 'method',
+      label: '分析方法',
+      glyph: '∑',
+      dossierFields: ['what', 'why', 'whoUses', 'inputs', 'outputs', 'risks'],
+    },
+    {
+      id: 'unverified',
+      label: '待核实参数',
+      glyph: '?',
+      dossierFields: ['what', 'why', 'economics', 'risks'],
+    },
     { id: 'case', label: '案例', glyph: '★', dossierFields: ['what', 'economics', 'businessModel', 'risks'] },
   ],
   relationGroups: [
@@ -162,6 +187,9 @@ export const meta: DomainMeta = {
         { id: 'earns_from', label: '收入来源', color: '#84cc16', sentence: '{from} 从 {to} 身上收钱' },
         { id: 'serves', label: '服务', color: '#10b981', sentence: '{from} 为 {to} 提供服务' },
         { id: 'controls', label: '控制', color: '#f43f5e', sentence: '{from} 对 {to} 有控制权' },
+        { id: 'trades_in', label: '交易于', color: '#c084fc', sentence: '{from} 在 {to} 中买卖' },
+        { id: 'complements', label: '互补', color: '#34d399', sentence: '{from} 与 {to} 互相配合', dashed: true },
+        { id: 'substitutes', label: '替代', color: '#94a3b8', sentence: '{from} 在某些场景可替代 {to}', dashed: true },
       ],
     },
     {
@@ -174,6 +202,7 @@ export const meta: DomainMeta = {
         { id: 'flows_info', label: '信息流', color: '#22d3ee', sentence: '数据与信息从 {from} 回到 {to}', dashed: true },
         { id: 'flows_right', label: '权利流', color: '#a78bfa', sentence: '使用权从 {from} 转移到 {to}', dashed: true },
         { id: 'flows_attention', label: '注意力流', color: '#fb923c', sentence: '{from} 把注意力投向 {to}', dashed: true },
+        { id: 'feeds_back', label: '反馈', color: '#4ade80', sentence: '{from} 的结果反馈给 {to}', dashed: true },
       ],
     },
     {

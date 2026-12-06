@@ -31,6 +31,16 @@ const shot = async (name) => {
   console.log('saved', `${outDir}/${name}.png`)
 }
 
+/** 切到某个视角并重置选中的历史包袱，保证截图是干净的第一眼 */
+const gotoView = async (viewId) => {
+  await page.getByTestId(`view-${viewId}`).click()
+  await page.waitForTimeout(400)
+  await page.getByRole('button', { name: '重置' }).click()
+  await page.waitForTimeout(300)
+  await page.locator('.react-flow__controls-fitview').click()
+  await page.waitForTimeout(900)
+}
+
 await page.goto(base)
 await page.waitForSelector('[data-node-id="video-gen"]')
 await shot('01-overview-structure')
@@ -38,16 +48,13 @@ await shot('01-overview-structure')
 await page.locator('[data-node-id="video-gen"]').click()
 await shot('02-node-dossier')
 
-await page.getByTestId('view-lifecycle').click()
-await page.waitForTimeout(900)
+await gotoView('lifecycle')
 await shot('03-lifecycle')
 
-await page.getByTestId('view-money').click()
-await page.waitForTimeout(900)
+await gotoView('money')
 await shot('04-money-flow')
 
-await page.getByTestId('view-actors').click()
-await page.waitForTimeout(900)
+await gotoView('actors')
 await shot('05-actors')
 
 await page.getByTestId('view-structure').click()
@@ -78,16 +85,33 @@ await page.getByTestId('copilot-send').click()
 await page.waitForTimeout(1600)
 await shot('11-neighbor-expand')
 
-await page.getByTestId('open-economics').click()
-await page.waitForTimeout(400)
-await shot('06-economics')
-await page.getByTestId('close-economics').click()
+try {
+  // 知识底稿接入后的新视角与新入口
+  await gotoView('markets')
+  await shot('12-markets')
 
-await page.getByTestId('tab-copilot').click()
-await page.getByTestId('copilot-input').fill('9.9 元工具包怎么赚钱？')
-await page.getByTestId('copilot-send').click()
-await page.waitForTimeout(1200)
-await shot('07-copilot')
+  await gotoView('strategy')
+  await shot('13-product-strategy')
 
-await browser.close()
-mock.kill()
+  await gotoView('analysis')
+  await shot('14-analysis')
+
+  await page.getByTestId('open-contrasts').click()
+  await page.waitForTimeout(500)
+  await shot('15-contrasts')
+  await page.getByTestId('close-contrasts').click()
+
+  await page.getByTestId('open-economics').click()
+  await page.waitForTimeout(400)
+  await shot('06-economics')
+  await page.getByTestId('close-economics').click()
+
+  await page.getByTestId('tab-copilot').click()
+  await page.getByTestId('copilot-input').fill('9.9 元工具包怎么赚钱？')
+  await page.getByTestId('copilot-send').click()
+  await page.waitForTimeout(1200)
+  await shot('07-copilot')
+} finally {
+  await browser.close()
+  mock.kill()
+}

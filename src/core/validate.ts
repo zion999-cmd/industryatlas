@@ -151,6 +151,28 @@ export function validateDomain(domain: Domain, atlas: AtlasIndex): ValidationIss
     if (calc.notes.length === 0) warn('calculator.no-notes', `计算器 ${calc.id} 缺少使用提醒`)
   }
 
+  // 概念辨析：不能把相近概念合并成同义词
+  const contrastIds = new Set<string>()
+  for (const contrast of domain.contrasts ?? []) {
+    if (contrastIds.has(contrast.id)) err('contrast.duplicate-id', `概念辨析 id 重复：${contrast.id}`)
+    contrastIds.add(contrast.id)
+    if (contrast.items.length < 2) {
+      err('contrast.too-few-items', `概念辨析 ${contrast.id} 少于 2 个概念`)
+    }
+    if (!contrast.title.trim() || !contrast.question.trim()) {
+      err('contrast.missing-title', `概念辨析 ${contrast.id} 缺少标题或问题`)
+    }
+    contrast.items.forEach((item) => {
+      if (!item.label.trim()) err('contrast.empty-label', `概念辨析 ${contrast.id} 存在空概念名`)
+      if (!item.distinction.trim()) {
+        err('contrast.empty-distinction', `概念辨析 ${contrast.id} 的「${item.label}」缺少区别说明`)
+      }
+      if (item.entityId && !atlas.entityById.has(item.entityId)) {
+        err('contrast.unknown-entity', `概念辨析 ${contrast.id} 引用了不存在的实体：${item.entityId}`)
+      }
+    })
+  }
+
   // 覆盖度：每个层级至少 3 个节点；每个关系统型至少被使用一次
   for (const level of domain.meta.levels.filter((l) => l.id !== 'X')) {
     const count = domain.entities.filter((e) => e.levelId === level.id).length

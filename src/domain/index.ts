@@ -12,7 +12,16 @@ import { moneyEntities } from './data/money'
 import { metricEntities } from './data/metrics'
 import { riskEntities, crossEntities, valueEntities } from './data/risk'
 import { caseEntities } from './data/cases'
+import { depthEntities } from './data/stack-depth'
+import { marketEntities } from './data/markets'
+import { roleAndModelEntities } from './data/roles-and-models'
+import { moneyMetricEntities } from './data/money-metrics-methods'
+import { valueConceptEntities } from './data/value-concepts'
+import { productionActorEntities } from './data/production-actors'
+import { contrasts } from './data/contrasts'
+import { assetLoopEntities } from './data/assets-loops'
 import { relations } from './data/relations'
+import { knowledgeRelations } from './data/relations-knowledge'
 import { views } from './data/views'
 import { paths } from './data/paths'
 import { calculators } from './data/calculators'
@@ -32,17 +41,26 @@ export const entities: Entity[] = [
   ...crossEntities,
   ...valueEntities,
   ...caseEntities,
+  ...depthEntities,
+  ...marketEntities,
+  ...roleAndModelEntities,
+  ...moneyMetricEntities,
+  ...valueConceptEntities,
+  ...productionActorEntities,
+  ...assetLoopEntities,
 ]
 
-export { relations, views, paths, calculators, meta }
+const allRelations: Relation[] = [...relations, ...knowledgeRelations]
+export { allRelations as relations, views, paths, calculators, meta, contrasts }
 
 export const shortDramaDomain: Domain = {
   meta,
   entities,
-  relations: relations as Relation[],
+  relations: [...relations, ...knowledgeRelations] as Relation[],
   views,
   paths,
   calculators,
+  contrasts,
 }
 
 export default shortDramaDomain

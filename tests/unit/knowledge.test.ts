@@ -15,9 +15,9 @@ describe('知识数据完整性', () => {
   })
 
   it('覆盖十一项认知维度所需的实体规模', () => {
-    expect(shortDramaDomain.entities.length).toBeGreaterThan(180)
-    expect(shortDramaDomain.relations.length).toBeGreaterThan(180)
-    expect(shortDramaDomain.views.length).toBe(9)
+    expect(shortDramaDomain.entities.length).toBeGreaterThan(360)
+    expect(shortDramaDomain.relations.length).toBeGreaterThan(500)
+    expect(shortDramaDomain.views.length).toBe(12)
     expect(shortDramaDomain.paths.length).toBe(7)
     expect(shortDramaDomain.calculators.length).toBe(5)
   })
@@ -47,6 +47,17 @@ describe('知识数据完整性', () => {
     expect(cases.length).toBeGreaterThanOrEqual(6)
     for (const c of cases) {
       expect(['assumption', 'case_parameter', 'unverified']).toContain(c.certainty)
+    }
+  })
+
+  it('概念辨析覆盖相近概念且引用合法', () => {
+    expect(shortDramaDomain.contrasts.length).toBeGreaterThanOrEqual(25)
+    for (const contrast of shortDramaDomain.contrasts) {
+      expect(contrast.items.length, contrast.id).toBeGreaterThanOrEqual(2)
+      for (const item of contrast.items) {
+        expect(item.distinction.length, `${contrast.id}/${item.label}`).toBeGreaterThan(4)
+        if (item.entityId) expect(atlas.entityById.has(item.entityId), `${contrast.id}/${item.entityId}`).toBe(true)
+      }
     }
   })
 

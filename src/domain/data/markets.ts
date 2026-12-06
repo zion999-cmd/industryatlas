@@ -1,0 +1,257 @@
+import type { Entity } from '../../core/types'
+
+/**
+ * 知识底稿第 17 节「产业内的交易市场与买卖双方」。
+ * 市场不是企业，也不是工序；它回答「谁和谁、买卖什么、按什么计价」。
+ * 同一主体可以同时出现在多个市场。
+ */
+const market = (
+  id: string,
+  name: string,
+  en: string,
+  plain: string,
+  pro: string,
+  profile: {
+    sellers: string
+    buyers: string
+    instrument: string
+    pricing: string
+    note?: string
+  },
+): Entity => ({
+  id,
+  name,
+  en,
+  type: 'market',
+  levelId: undefined,
+  clusterId: 'market',
+  certainty: 'common_usage',
+  source: '按知识底稿第 17 节整理；具体标的是否可自由转售须依合同、许可与适用规则',
+  anchor: true,
+  plain,
+  pro,
+  profile: {
+    what: `${name}：${plain}`,
+    why: pro,
+    whoProduces: profile.sellers,
+    whoUses: profile.buyers,
+    whoPays: profile.buyers,
+    inputs: [profile.instrument],
+    pricing: profile.pricing,
+    economics: profile.note,
+    risks: ['标的是否可转售需依合同与许可判断', '价格与规则随市场与时间变化'],
+  },
+})
+
+export const marketEntities: Entity[] = [
+  market(
+    'compute-market',
+    '算力市场',
+    'Compute Market',
+    '买卖“计算时间”的地方：按卡时、实例或容量计价。',
+    '云厂商、算力服务商与硬件供应方提供实例、GPU 时间或推理容量，买方是模型厂商、软件商与制作团队；交易标的是资源使用权，不是内容。',
+    {
+      sellers: '云服务商、算力服务商、硬件供应方',
+      buyers: '模型厂商、工具商、AI 工作室',
+      instrument: '实例、卡时、服务器、推理容量',
+      pricing: '按小时、包月、包年或容量预留',
+      note: '价格随供需与型号代际波动；利用率不足会放大单位成本。',
+    },
+  ),
+  market(
+    'model-service-market',
+    '模型服务市场',
+    'Model Service Market',
+    '买“能力调用”的地方：按 Token、张数、秒数或任务计价。',
+    '模型厂商与合法托管方提供 API、使用权、部署与生成任务；买方按调用量付费。注意这是能力调用市场，不是软件成品市场。',
+    {
+      sellers: '模型厂商、合法托管与聚合服务商',
+      buyers: '开发者、工具商、内容生产方',
+      instrument: 'API 调用、模型使用权、部署、生成任务',
+      pricing: '按量（Token/张/秒）、订阅、企业部署',
+      note: '单价、可用性与限流条款差异大，需要按真实用量核算。',
+    },
+  ),
+  market(
+    'tool-software-market',
+    '工具与软件市场',
+    'Tool & Software Market',
+    '买“生产方式”的地方：软件、插件、工作流、Skill 与集成。',
+    '软件厂商、工作流开发者、Skill/MCP 开发者向企业与个人出售许可、订阅、工作流文件与定制集成；交付物需要环境与维护。',
+    {
+      sellers: '软件厂商、工作流/Skill/MCP 开发者',
+      buyers: '企业、制作团队、个人创作者',
+      instrument: '软件许可、订阅、工作流文件、集成与定制',
+      pricing: '买断、订阅、席位、按量、项目制',
+      note: '“能跑起来”不等于“能持续交付”，维护成本常被低估。',
+    },
+  ),
+  market(
+    'prompt-knowledge-market',
+    '提示词与知识市场',
+    'Prompt & Knowledge Market',
+    '买“少走弯路”的地方：模板、SOP、经验、咨询与课程。',
+    '提示词商、从业专家与内容/课程商向学员、生产方与工具商出售模板、方法、咨询与课程；实际交付是知识，不是软件功能。',
+    {
+      sellers: '提示词商、从业专家、课程与知识商家',
+      buyers: '学员、制作方、工具商',
+      instrument: '模板、SOP、经验、咨询、课程',
+      pricing: '一次性买断、订阅、训练营、按项目咨询',
+      note: '价值取决于可执行性与时效；模型升级会削弱部分模板的稀缺性。',
+    },
+  ),
+  market(
+    'script-idea-market',
+    '内容创意与剧本市场',
+    'Script & Idea Market',
+    '买“可拍的故事”的地方：原创、改编、稿酬与分成。',
+    '编剧、剧本工作室与原著方向出品、承制与平台提供原创或改编剧本，交易形态包括按集稿酬、买断、定制与分成。',
+    {
+      sellers: '编剧、剧本工作室、原著方',
+      buyers: '出品方、承制方、平台',
+      instrument: '原创剧本、改编方案、稿酬与授权',
+      pricing: '按集/项目稿酬、买断、分成',
+      note: '剧本的可拍性、版权链与修改次数直接影响结算。',
+    },
+  ),
+  market(
+    'ip-rights-market',
+    'IP 与版权市场',
+    'IP & Rights Market',
+    '买“使用别人作品的许可”的地方：地域、期限、用途都要写清。',
+    'IP 权利人与合法授权机构向制作、发行、平台与品牌授权改编、传播、地域、期限与衍生权利；授权不是所有权转移。',
+    {
+      sellers: 'IP 权利人、合法授权机构',
+      buyers: '制作方、发行方、平台、品牌',
+      instrument: '改编权、传播权、地域/期限/衍生许可',
+      pricing: '授权费、买断、保底 + 分成',
+      note: '权利链不完整、转授权限制与地域冲突是最常见的坑。',
+    },
+  ),
+  market(
+    'asset-market',
+    '数字素材与资产市场',
+    'Digital Asset Market',
+    '买现成的图、视频、音频、3D 资产和角色。',
+    '素材商、工作室与资产作者向制作方、工具与平台提供图片、视频、音频、3D 资产与角色场景许可；需明确商用与训练使用条款。',
+    {
+      sellers: '素材商、工作室、资产作者',
+      buyers: '制作方、工具商、平台',
+      instrument: '图片、视频、音频、3D 资产、角色与场景许可',
+      pricing: '单件授权、素材包、订阅、定制',
+      note: 'AI 生成素材的可版权性与商用许可仍需按具体条款确认。',
+    },
+  ),
+  market(
+    'production-capacity-market',
+    '承制与产能市场',
+    'Production Capacity Market',
+    '买“有人替你把片子做出来”的地方。',
+    '承制公司与 AI 工作室向出品、平台与品牌按需求交付成片、分镜或镜头；产能市场的核心是交付质量、排期与验收标准。',
+    {
+      sellers: '承制公司、AI 生成工作室',
+      buyers: '出品方、平台、品牌',
+      instrument: '成片、分镜、镜头等按需求生产',
+      pricing: '按集/项目/镜头报价，可能分期付款',
+      note: '垫资与验收条款决定现金流风险。',
+    },
+  ),
+  market(
+    'finished-content-market',
+    '成片与发行权市场',
+    'Finished Content & Distribution Rights',
+    '买“已经拍好的片子”和它的发行权。',
+    '出品方、版权方与发行方向平台、采购方与海外渠道出售成片、发行许可，常见保底 + 分成或买断。',
+    {
+      sellers: '出品方、版权方、发行方',
+      buyers: '平台、采购方、海外渠道',
+      instrument: '成片采购、发行许可、保底、分成',
+      pricing: '买断、保底 + 分成、按集计价',
+      note: '平台采购把市场风险转移到平台，天花板对内容方更明确。',
+    },
+  ),
+  market(
+    'ad-inventory-market',
+    '广告流量市场',
+    'Ad Inventory Market',
+    '买“被看到的机会”的地方：曝光、点击、有效行为。',
+    '广告平台与媒体向广告主、发行方与自投团队出售曝光、点击与转化机会；这是成本市场，不是内容收入市场。',
+    {
+      sellers: '广告平台、媒体、渠道',
+      buyers: '广告主、发行方、自投团队',
+      instrument: '曝光、点击、有效行为、成交',
+      pricing: 'CPM/CPC/CPA/OCPM 等竞价扣费',
+      note: '归因口径与流量质量直接决定实际获客成本。',
+    },
+  ),
+  market(
+    'distribution-promotion-market',
+    '推广分销市场',
+    'Promotion & Distribution Market',
+    '买“别人帮你卖”的地方：CPS、CPA、推广服务与佣金。',
+    '达人、分销商、MCN 与代理向内容方与工具供应方提供推广与成交服务，按 CPS/CPA 或服务费结算。',
+    {
+      sellers: '达人、CPS 分销商、MCN、代理',
+      buyers: '内容方、工具供应方、发行方',
+      instrument: 'CPS、CPA、推广服务、佣金',
+      pricing: '成交佣金、按行为结算、服务费',
+      note: '归因、退款与结算透明度决定这条渠道是否可持续。',
+    },
+  ),
+  market(
+    'content-consumption-market',
+    '最终内容消费市场',
+    'End Content Consumption',
+    '观众花钱看内容的地方：单集、整部、会员或看广告免费。',
+    '内容平台、发行与合法销售方向观众提供单集、整部、订阅与广告支持内容；观众是最终需求，但不一定是唯一付费方。',
+    {
+      sellers: '内容平台、发行方、合法销售方',
+      buyers: '观众',
+      instrument: '单集、整部、订阅、会员、广告支持内容',
+      pricing: '微交易、订阅、广告变现',
+      note: '免费观众通过注意力与广告间接付费，不等于每人贡献利润。',
+    },
+  ),
+  market(
+    'brand-content-market',
+    '企业内容需求市场',
+    'Brand & Enterprise Content',
+    '品牌、电商、文旅、教育出钱买“内容带来的目标行为”。',
+    '制作方与广告/营销公司向品牌、电商、文旅与教育采购方交付定制传播内容与营销服务，按项目或服务费结算。',
+    {
+      sellers: '制作方、广告与营销公司',
+      buyers: '品牌、电商、文旅、教育等采购方',
+      instrument: '定制传播产品、视频内容、营销服务',
+      pricing: '项目费、服务费、效果型合同',
+      note: '效果归因困难，验收标准常在合同中约定。',
+    },
+  ),
+  market(
+    'investment-market',
+    '投融资与风险分担市场',
+    'Investment & Risk Sharing',
+    '出钱换权益：投资、联合出品、保底与收益分配。',
+    '投资方与联合出品方向项目方与企业提供资金，换取股权、收益权或分成；资本投入不是营业收入，风险按合同分担。',
+    {
+      sellers: '项目方、企业（融资方）',
+      buyers: '投资方、联合出品方（出资方）',
+      instrument: '投资、融资、权益与风险安排',
+      pricing: '股权、收益分成、保底回报',
+      note: '退出机制与决策权常比回报比例更关键。',
+    },
+  ),
+  market(
+    'payment-settlement-market',
+    '支付结算与跨境服务市场',
+    'Payment & Settlement Services',
+    '处理“钱怎么收、怎么拆、怎么汇出去”。',
+    '支付、收款、结算与跨境专业服务方向平台、发行与商户提供支付通道、结算、对账、汇率与税务服务，按流水比例或服务费收费。',
+    {
+      sellers: '支付机构、结算与跨境服务方',
+      buyers: '平台、发行方、商户',
+      instrument: '支付通道、结算、对账、汇率与服务',
+      pricing: '交易手续费、分账服务费、汇兑与合规服务费',
+      note: '账期、退款责任与合规要求直接影响实收。',
+    },
+  ),
+]

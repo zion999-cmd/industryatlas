@@ -154,9 +154,10 @@ describe('经济模型计算', () => {
   it('前端获客与后端转化能给出打平转化率', () => {
     const calc = domain.calculators.find((c) => c.id === 'frontend-backend')!
     const out = runCalculator(calc, defaultValues(calc))
-    expect(out.frontLossPerOrder).toBeLessThan(0)
-    expect(out.requiredConvertRate).toBeGreaterThan(0)
-    expect(out.per100Total).toBeGreaterThan(0)
+    expect(out.frontRevenue).toBeCloseTo(4950, 0)
+    expect(out.backProfit).toBeCloseTo(7500, 0)
+    expect(out.afterFixed).toBeCloseTo(-52550, 0)
+    expect(out.requiredPerPayer).toBeGreaterThan(2000)
   })
 
   it('投流漏斗的量级关系正确', () => {
@@ -199,7 +200,7 @@ describe('地图布局', () => {
     const layout = layoutView(atlas, view)
     const orders = layout.nodes.map((n) => atlas.entityById.get(n.id)!.flowOrder ?? 0).sort((a, b) => a - b)
     expect(orders[0]).toBe(1)
-    expect(orders[orders.length - 1]).toBe(27)
+    expect(orders[orders.length - 1]).toBe(32)
     // 第一行按顺序排列（蛇形布局的第一行不会反向）
     const firstRow = layout.nodes
       .filter((n) => n.y === 0)

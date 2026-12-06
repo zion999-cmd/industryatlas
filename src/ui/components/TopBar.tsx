@@ -6,10 +6,11 @@ interface Props {
   state: AtlasState
   dispatch: (action: AtlasAction) => void
   onOpenEconomics: () => void
+  onOpenContrasts: () => void
   zoomTier: 'far' | 'mid' | 'near'
 }
 
-export function TopBar({ atlas, state, dispatch, onOpenEconomics, zoomTier }: Props) {
+export function TopBar({ atlas, state, dispatch, onOpenEconomics, onOpenContrasts, zoomTier }: Props) {
   return (
     <header className="topbar">
       <div className="brand">
@@ -38,6 +39,9 @@ export function TopBar({ atlas, state, dispatch, onOpenEconomics, zoomTier }: Pr
         </span>
         <button className="ghost-btn" onClick={onOpenEconomics} data-testid="open-economics">
           经济模型
+        </button>
+        <button className="ghost-btn" onClick={onOpenContrasts} data-testid="open-contrasts">
+          概念辨析
         </button>
         <button
           className="ghost-btn"

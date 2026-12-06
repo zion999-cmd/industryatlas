@@ -252,12 +252,18 @@ function MapInner({ atlas, view, state, dispatch, onOpenDossier }: Props) {
     if (!focusId) return
     const placed = layout.nodes.find((p) => p.id === focusId)
     if (!placed) return
+    const inBase = layout.baseIds.includes(focusId)
     const timer = setTimeout(() => {
-      const zoom = layout.nodeIds.length > 30 ? 0.82 : 1
-      setCenter(placed.x + placed.width / 2, placed.y + placed.height / 2, { zoom, duration: 450 })
+      if (inBase) {
+        const zoom = layout.nodeIds.length > 30 ? 0.82 : 1
+        setCenter(placed.x + placed.width / 2, placed.y + placed.height / 2, { zoom, duration: 450 })
+      } else {
+        // 选中节点属于「视角外」时，不把镜头拉到角落，而是让整个视角 + 该节点都可见
+        fitView({ padding: 0.09, duration: 400, maxZoom: 1 })
+      }
     }, 80)
     return () => clearTimeout(timer)
-  }, [focusId, layout, setCenter])
+  }, [focusId, layout, setCenter, fitView])
 
 
 

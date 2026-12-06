@@ -8,6 +8,7 @@ import { MapCanvas } from './ui/components/MapCanvas'
 import { RightPanel } from './ui/components/RightPanel'
 import { TopBar } from './ui/components/TopBar'
 import { EconomicsDrawer } from './ui/panels/EconomicsDrawer'
+import { ContrastsDrawer } from './ui/panels/ContrastsDrawer'
 import { PathBar } from './ui/panels/PathBar'
 import './styles/app.css'
 
@@ -15,6 +16,7 @@ export default function App() {
   const atlas = useMemo(() => buildAtlasIndex(shortDramaDomain), [])
   const [state, dispatch] = useReducer(atlasReducer, initialState(shortDramaDomain.views[0].id))
   const [economicsOpen, setEconomicsOpen] = useState(false)
+  const [contrastsOpen, setContrastsOpen] = useState(false)
   const view = atlas.viewById.get(state.viewId) ?? atlas.domain.views[0]
 
   // 开发态把知识数据错误暴露出来，避免静默腐坏
@@ -44,11 +46,18 @@ export default function App() {
         state={state}
         dispatch={dispatch}
         onOpenEconomics={() => setEconomicsOpen(true)}
+        onOpenContrasts={() => setContrastsOpen(true)}
         zoomTier={state.zoomTier}
       />
 
       <div className="workbench">
-        <LeftRail atlas={atlas} state={state} dispatch={dispatch} onOpenEconomics={() => setEconomicsOpen(true)} />
+        <LeftRail
+          atlas={atlas}
+          state={state}
+          dispatch={dispatch}
+          onOpenEconomics={() => setEconomicsOpen(true)}
+          onOpenContrasts={() => setContrastsOpen(true)}
+        />
 
         <main className="map-wrap">
           <MapCanvas atlas={atlas} view={view} state={state} dispatch={dispatch} onOpenDossier={openDossier} />
@@ -70,6 +79,9 @@ export default function App() {
       <PathBar atlas={atlas} state={state} dispatch={dispatch} />
 
       {economicsOpen ? <EconomicsDrawer atlas={atlas} onClose={() => setEconomicsOpen(false)} /> : null}
+      {contrastsOpen ? (
+        <ContrastsDrawer atlas={atlas} state={state} dispatch={dispatch} onClose={() => setContrastsOpen(false)} />
+      ) : null}
     </div>
   )
 }

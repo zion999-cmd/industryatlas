@@ -7,9 +7,10 @@ interface Props {
   state: AtlasState
   dispatch: (action: AtlasAction) => void
   onOpenEconomics: () => void
+  onOpenContrasts: () => void
 }
 
-export function LeftRail({ atlas, state, dispatch, onOpenEconomics }: Props) {
+export function LeftRail({ atlas, state, dispatch, onOpenEconomics, onOpenContrasts }: Props) {
   const view = atlas.viewById.get(state.viewId)!
   const levels = [...atlas.domain.meta.levels].sort((a, b) => a.order - b.order)
 
@@ -89,6 +90,14 @@ export function LeftRail({ atlas, state, dispatch, onOpenEconomics }: Props) {
             </button>
           ))}
         </div>
+      </section>
+
+      <section className="section">
+        <h2 className="section-title">概念辨析</h2>
+        <button className="path-item" onClick={onOpenContrasts} data-testid="rail-contrasts">
+          <span className="p-title">打开概念辨析</span>
+          <span className="p-promise">Token / 积分 / 流水 / 收入 / 毛利 / 漏斗 / 阶梯……这些词到底差在哪</span>
+        </button>
       </section>
 
       <section className="section">

@@ -278,6 +278,27 @@ export interface DomainMeta {
   relationGroups: RelationKindGroupMeta[]
 }
 
+/** 概念辨析：把容易混用的相近概念放在一起解释，而不是合并成一个节点。 */
+export interface ContrastItem {
+  /** 概念名（未建实体时也能展示） */
+  label: string
+  /** 对应实体（可选，用于跳转） */
+  entityId?: EntityId
+  /** 与同组其他概念的关键区别 */
+  distinction: string
+}
+
+export interface Contrast {
+  id: string
+  title: string
+  /** 这组辨析要回答的问题 */
+  question: string
+  items: ContrastItem[]
+  /** 一句话总结差异 */
+  summary?: string
+  certainty: Certainty
+}
+
 export interface Domain {
   meta: DomainMeta
   entities: Entity[]
@@ -285,4 +306,5 @@ export interface Domain {
   views: ViewDef[]
   paths: GuidedPath[]
   calculators: CalculatorDef[]
+  contrasts: Contrast[]
 }

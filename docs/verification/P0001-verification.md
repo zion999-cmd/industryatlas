@@ -232,3 +232,61 @@ fresh clone 复测    → 安装、类型、单测、e2e 全绿
 
 **仍未验证。** 本环境没有可用凭证；所有 Copilot 结论来自 Mock 与本地规则，
 不得表述为真实模型验收通过。复现方式见本文件第 7 节。
+
+---
+
+# 第三轮：知识基线接入（同日）
+
+依据：`docs/knowledge/short-drama/knowledge-baseline.md`（138,329 字节，SHA-256 `3d47123437c99fec7f4f3af15994ff79a7ff1b3acf535e3888bd078941398345`）。
+
+## A. 数据与结构
+
+```
+entities=392  relations=564  views=12  contrasts=30  paths=7  calculators=5
+validateDomain: error=0 warn=0
+```
+
+- 新增 146 个实体、215 条关系、30 组概念辨析、3 个视角、5 道生产工序。
+- 校验新增：概念辨析引用合法性、实体必须属于至少一个视角。
+- 所有新增知识均可从 12 个视角、概念辨析抽屉、路径或 Copilot 访问（覆盖文档逐节列出）。
+
+## B. 类型与构建
+
+```
+npx tsc --noEmit    → 0 error
+npx vitest run      → 51 passed（knowledge 7 / core 18 / retrieval 11 / proxy 15）
+npx playwright test → 23 passed
+npm run build       → ✓ 596 kB js / 31 kB css
+```
+
+## C. 新增回归
+
+`tests/e2e/knowledge-access.spec.ts`（6 项，全部通过）：
+
+```
+✓ 交易市场视角可以看见市场节点与买卖双方
+✓ 概念辨析抽屉可打开并跳转到对应节点
+✓ 节点档案里直接看到与相近概念的区别
+✓ 会计口径与计费单位在资金视角可见
+✓ 产品职能与客户生命周期可以在地图上读到
+✓ 分析方法与待核实参数可访问，且明确标注
+```
+
+Copilot 探针（`__ctxprobe__`）新增 `contrast: true`，证明概念辨析进入模型上下文；
+原有 17 项 e2e 与 50 项单测全部继续通过。
+
+## D. 截图
+
+新增 `docs/screenshots/12-markets.png`、`13-product-strategy.png`、`14-analysis.png`、`15-contrasts.png`；
+`01/03/04/05/06/07/09/10/11` 已按新数据重新生成。
+
+## E. 真实模型状态
+
+**未验证。** 本轮未获得任何真实模型凭证，所有 Copilot 结论仍来自 Mock 与本地规则，
+不得表述为真实模型验收通过。
+
+## F. 与底稿的偏差与待确认
+
+见 `docs/verification/P0001-knowledge-coverage.md` 的「需纠正与待确认」与「未覆盖 / 已知限制」两节，
+包括：底稿原始 DeepSeek 正文未取得、部分表格（岗位映射/消费付费对象/多路径/控制点）为部分覆盖、
+案例数字已按底稿改写、两道新增工序导致 `flowOrder` 重排。
