@@ -1,6 +1,7 @@
 import type { AtlasIndex } from './atlas'
-import { entityName } from './atlas'
+import { cachedViewNodeIds, entityName, pickViewForNode, viewContains } from './atlas'
 import { atlasReducer, type AtlasAction, type AtlasState } from './state'
+import { buildKnowledgeBrief } from './retrieval'
 import type { EntityId, PathId, ViewId } from './types'
 
 /** Copilot 只能用这些结构化操作控制地图，不能修改知识数据。 */
@@ -147,11 +148,22 @@ export interface OpActions {
   rejected: string[]
 }
 
-/** 把校验通过的操作转成状态动作（由 UI 依次 dispatch）。 */
-export function opsToActions(atlas: AtlasIndex, ops: CopilotOp[]): OpActions {
+/**
+ * 把校验通过的操作转成状态动作（由 UI 依次 dispatch）。
+ * 需要当前状态：Copilot 聚焦的节点若不在当前视角，会自动切到覆盖它的视角，
+ * 保证「档案变了，地图也能定位」。
+ */
+export function opsToActions(atlas: AtlasIndex, state: AtlasState, ops: CopilotOp[]): OpActions {
   const actions: AtlasAction[] = []
   const applied: string[] = []
   const rejected: string[] = []
+  const viewName = (id: string) => atlas.viewById.get(id)?.name ?? id
+  const inView = (nodeId: string) => viewContains(atlas, state.viewId, nodeId)
+  const switchTo = (viewId: string, reason: string) => {
+    actions.push({ type: 'switchView', viewId })
+    actions.push({ type: 'notice', message: `已切到「${viewName(viewId)}」视角：${reason}。` })
+    applied.push(`切到「${viewName(viewId)}」视角`)
+  }
 
   for (const op of ops) {
     switch (op.op) {
@@ -161,24 +173,41 @@ export function opsToActions(atlas: AtlasIndex, ops: CopilotOp[]): OpActions {
           rejected.push(`未知节点 ${op.nodeId}`)
           continue
         }
+        if (!inView(op.nodeId)) {
+          const target = pickViewForNode(atlas, op.nodeId, state.viewId)
+          if (target) switchTo(target, `「${entity.name}」不在当前视角`)
+        }
         actions.push({ type: 'select', nodeId: op.nodeId, label: entity.name, keepTab: true })
         applied.push(`定位「${entity.name}」`)
         break
       }
       case 'highlight_nodes': {
+        const outside = op.nodeIds.filter((id) => !inView(id))
+        if (outside.length > 0) {
+          let best: string | null = null
+          let bestCoverage = op.nodeIds.length - outside.length
+          for (const view of atlas.domain.views) {
+            const ids = cachedViewNodeIds(atlas, view.id)
+            const coverage = op.nodeIds.filter((id) => ids.includes(id)).length
+            if (coverage > bestCoverage) {
+              bestCoverage = coverage
+              best = view.id
+            }
+          }
+          if (best) switchTo(best, '部分高亮节点不在当前视角')
+        }
         actions.push({ type: 'highlight', nodeIds: op.nodeIds, label: op.label ?? null })
         applied.push(`高亮 ${op.nodeIds.length} 个节点`)
         break
       }
       case 'expand_neighbors': {
-        actions.push({ type: 'select', nodeId: op.nodeId, label: entityName(atlas, op.nodeId), keepTab: true })
-        actions.push({ type: 'expandNeighbors', nodeId: op.nodeId })
-        if (op.depth === 2) {
-          for (const neighbor of atlas.neighbors.get(op.nodeId) ?? []) {
-            actions.push({ type: 'expandNeighbors', nodeId: neighbor })
-          }
+        if (!inView(op.nodeId)) {
+          const target = pickViewForNode(atlas, op.nodeId, state.viewId)
+          if (target) switchTo(target, `展开「${entityName(atlas, op.nodeId)}」需要它所在的视角`)
         }
-        applied.push(`展开「${entityName(atlas, op.nodeId)}」的邻居`)
+        actions.push({ type: 'select', nodeId: op.nodeId, label: entityName(atlas, op.nodeId), keepTab: true })
+        actions.push({ type: 'expandNeighbors', nodeId: op.nodeId, depth: op.depth ?? 1 })
+        applied.push(`展开「${entityName(atlas, op.nodeId)}」的 ${op.depth ?? 1} 层邻居`)
         break
       }
       case 'switch_view': {
@@ -205,6 +234,7 @@ export function opsToActions(atlas: AtlasIndex, ops: CopilotOp[]): OpActions {
       }
       case 'compare_nodes': {
         actions.push({ type: 'compare', nodeIds: op.nodeIds })
+        actions.push({ type: 'highlight', nodeIds: op.nodeIds, label: '对比中的节点' })
         applied.push(`对比 ${op.nodeIds.length} 个节点`)
         break
       }
@@ -222,7 +252,7 @@ export function applyOps(
   state: AtlasState,
   ops: CopilotOp[],
 ): { state: AtlasState; applied: string[]; rejected: string[] } {
-  const { actions, applied, rejected } = opsToActions(atlas, ops)
+  const { actions, applied, rejected } = opsToActions(atlas, state, ops)
   return { state: actions.reduce(atlasReducer, state), applied, rejected }
 }
 
@@ -262,42 +292,29 @@ export function parseCopilotReply(text: string): { reply: string; ops: unknown[]
   return { reply: trimmed, ops: [] }
 }
 
-const cap = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s)
-
-/** 构造给模型的系统提示：知识目录 + 当前上下文 + 操作契约。 */
-export function buildSystemPrompt(atlas: AtlasIndex, state: AtlasState): string {
+/** 构造给模型的系统提示：知识简报 + 上下文 + 操作契约。 */
+export function buildSystemPrompt(atlas: AtlasIndex, state: AtlasState, question = ''): string {
   const { meta } = atlas.domain
   const levels = meta.levels.map((l) => `${l.id}=${l.label}`).join('；')
-  const clusters = meta.clusters.map((c) => `${c.id}=${c.label}`).join('；')
   const views = atlas.domain.views.map((v) => `${v.id}=${v.name}`).join('；')
   const paths = atlas.domain.paths.map((p) => `${p.id}=${p.title}`).join('；')
 
-  const catalog = atlas.domain.entities
-    .map((e) => `${e.id}\t${e.name}\t${e.levelId ?? '横切'}`)
-    .join('\n')
+  // 目录按层级压缩成一行，只为让操作能引用到合法 id
+  const byLevel = new Map<string, string[]>()
+  for (const e of atlas.domain.entities) {
+    const key = e.levelId ?? '横切'
+    if (!byLevel.has(key)) byLevel.set(key, [])
+    byLevel.get(key)!.push(`${e.id}=${e.name}`)
+  }
+  const catalog = [...byLevel.entries()].map(([level, items]) => `${level}: ${items.join('、')}`).join('\n')
 
   const selected = state.selectedId ? atlas.entityById.get(state.selectedId) : undefined
-  const selectedBlock = selected
-    ? [
-        `节点：${selected.name}（${selected.id}）`,
-        `通俗：${cap(selected.plain, 400)}`,
-        `专业：${cap(selected.pro, 500)}`,
-        selected.profile?.pricing ? `收费方式：${selected.profile.pricing}` : '',
-        selected.profile?.whoPays ? `谁在付费：${selected.profile.whoPays}` : '',
-        `关系：${[...(atlas.outgoing.get(selected.id) ?? []), ...(atlas.incoming.get(selected.id) ?? [])]
-          .slice(0, 14)
-          .map(
-            (r) =>
-              `${entityName(atlas, r.from)} --${atlas.kindById.get(r.kind)?.label ?? r.kind}--> ${entityName(atlas, r.to)}`,
-          )
-          .join('；')}`,
-      ]
-        .filter(Boolean)
-        .join('\n')
-    : '当前未选中节点。'
-
-  const trail = state.trail.map((t) => t.label).slice(-8).join(' → ') || '（无）'
+  const trail = state.trail.map((t) => t.label).slice(-6).join(' → ') || '（无）'
   const path = state.pathId ? atlas.pathById.get(state.pathId) : undefined
+  const step = path ? path.steps[state.pathStepIndex] : undefined
+
+  // 与问题相关的完整档案（本地轻量检索，不依赖向量库或外部服务）
+  const brief = question ? buildKnowledgeBrief(atlas, state, question) : null
 
   return `你是 Industry Atlas（产业认知地图）里的 AI Copilot，服务对象是完全不懂短剧与 AI 内容产业的新人。
 
@@ -306,20 +323,29 @@ export function buildSystemPrompt(atlas: AtlasIndex, state: AtlasState): string 
 
 【领域】${meta.name} / ${meta.en}
 【层级】${levels}
-【分组】${clusters}
 【视角】${views}
 【认知路径】${paths}
-【当前视角】${state.viewId}
-【当前选中】${selectedBlock}
-【探索历史】${trail}
-${path ? `【当前路径】${path.title}（第 ${state.pathStepIndex + 1}/${path.steps.length} 步）` : ''}
+
+【当前上下文】
+视角：${state.viewId}
+选中节点：${selected ? `${selected.name}（${selected.id}）` : '无'}
+高亮节点：${state.highlightIds.join('、') || '无'}
+探索历史：${trail}
+${path ? `当前路径：${path.title}（第 ${state.pathStepIndex + 1}/${path.steps.length} 步）——${step?.question ?? ''}` : ''}
+
+【知识简报】（来自本地知识库的结构化数据；可信度以每条标注的「事实性质」为准）
+${brief?.text || '（本次没有检索到相关档案，请只做通用解释并明确说明知识库中没有答案）'}
 
 【回答要求】
-1. 先用 2-4 句大白话回答，再给 2-6 条要点，必要时打比方。
-2. 区分三类信息：知识库已有（引用节点名）、合理推导、未知/未核实（明确说不知道）。
-3. 不要编造具体数字、平台政策或市场规模；给案例数字时必须说是假设参数。
-4. 如果答案需要引导用户看地图，输出 ops 操作（最多 3 个）。
-5. 只能使用下方知识目录里的 nodeId，不得发明新 id，不得修改知识数据。
+1. 先用 2-4 句大白话回答，再给 2-6 条要点；需要时打比方。
+2. 必须区分三类信息，并在措辞上让用户看得出来：
+   - 知识库已有：引用知识简报中的节点名与事实；
+   - 合理推导：明确说「这是根据机制推导的」；
+   - 未知/未核实：直接说不知道或「知识库未覆盖」。
+3. 知识简报里标注「演示假设 / 案例参数」的数字，只能说「按假设参数」，不得当成真实行业数据。
+4. 不要编造具体平台政策、市场规模或未提供的数字。
+5. 需要联动地图时最多输出 3 个操作；nodeId 只能用知识目录里的 id，不得发明。
+6. 用户没有选中节点时，也要能基于知识简报做跨节点分析，而不是只回答「请先选一个节点」。
 
 【操作契约】
 {"op":"focus_node","nodeId":"..."}
@@ -333,7 +359,7 @@ ${path ? `【当前路径】${path.title}（第 ${state.pathStepIndex + 1}/${pat
 {"reply":"<markdown 回答>","ops":[{...}]}
 没有需要联动地图时可以 "ops":[]。
 
-【知识目录】id\t名称\t层级
+【知识目录】id=名称（按层级压缩）
 ${catalog}`
 }
 

@@ -1,5 +1,5 @@
 import type { AtlasIndex } from './atlas'
-import { viewNodeIds } from './atlas'
+import { cachedViewNodeIds, viewNodeIds } from './atlas'
 import type { Domain } from './types'
 
 export interface ValidationIssue {
@@ -163,6 +163,12 @@ export function validateDomain(domain: Domain, atlas: AtlasIndex): ValidationIss
       }
     }
   }
+  // 每个实体都必须至少出现在一个视角里，否则点击后地图无法定位
+  for (const e of domain.entities) {
+    const covered = domain.views.some((v) => cachedViewNodeIds(atlas, v.id).includes(e.id))
+    if (!covered) err('entity.not-in-any-view', `实体 ${e.id} 不属于任何视角，地图无法定位它`)
+  }
+
   // 每个实体都应至少有一条关系（不允许孤岛）
   for (const e of domain.entities) {
     const degree =

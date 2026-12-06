@@ -8,8 +8,35 @@ import { createServer } from 'node:http'
 
 const port = Number(process.env.MOCK_MODEL_PORT ?? 4319)
 
-/** @param {string} question */
-function replyFor(question) {
+/** @param {string} question @param {string} system */
+function replyFor(question, system = '') {
+  if (question.includes('__ctxprobe__')) {
+    const probe = {
+      case99: system.includes('9.9 元工具包的后端链路'),
+      freeAudience: system.includes('不等于每位观众都贡献净利润'),
+      toolVendor: system.includes('工具生产商（tool-vendor'),
+      profileFields: system.includes('如何收费'),
+      chain: system.includes('经营链路'),
+      brief: system.includes('【知识简报】'),
+      certainty: system.includes('事实性质'),
+    }
+    return {
+      reply: `PROBE ${JSON.stringify(probe)}`,
+      ops: [],
+    }
+  }
+  if (question.includes('展开邻居')) {
+    return {
+      reply: '展开 workflow 的两层邻居，看看它的上下游到底有哪些。',
+      ops: [{ op: 'expand_neighbors', nodeId: 'workflow', depth: 2 }],
+    }
+  }
+  if (question.includes('高亮视角外')) {
+    return {
+      reply: '高亮三个观众与广告主节点，其中广告主不在产业链结构视角里。',
+      ops: [{ op: 'highlight_nodes', nodeIds: ['free-audience', 'paid-audience', 'advertiser'], label: '观众与广告主' }],
+    }
+  }
   if (question.includes('9.9')) {
     return {
       reply: '9.9 元不是利润来源，而是筛选入口。**真正赚钱的是后端。**\n- 前端：低价筛选付费意愿\n- 中端：社群与课程\n- 后端：软件订阅、Token 消耗、陪跑',
@@ -52,15 +79,17 @@ const server = createServer((req, res) => {
   req.on('data', (c) => chunks.push(c))
   req.on('end', () => {
     let question = ''
+    let system = ''
     try {
       const body = JSON.parse(Buffer.concat(chunks).toString('utf8'))
       const messages = body.messages ?? []
       const last = messages[messages.length - 1]
       question = String(last?.content ?? '')
+      system = String(messages[0]?.content ?? '')
     } catch {
       /* ignore */
     }
-    const payload = replyFor(question)
+    const payload = replyFor(question, system)
     res.writeHead(200, { 'content-type': 'application/json' })
     res.end(
       JSON.stringify({

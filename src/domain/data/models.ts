@@ -52,7 +52,7 @@ export const modelEntities: Entity[] = [
     { whoUses: '质量验收、资产管理、投放素材分析' },
     true,
   ),
-  cap('embedding', '向量化 / Embedding', 'Embedding', '把文字和图片变成一串数字，让机器能算“像不像”。', '将内容映射到向量空间，用于素材检索、相似镜头去重、RAG 知识召回与推荐特征。'),
+  cap('embedding', '向量化 / Embedding', 'Embedding', '把文字和图片变成一串数字，让机器能算“像不像”。', '将内容映射到向量空间，用于语义检索、相似镜头去重、推荐特征等。它是向量检索的基础，但 RAG 并不强制使用向量检索。'),
   cap(
     'image-gen',
     '图像生成',

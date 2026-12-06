@@ -3,6 +3,7 @@ import {
   Background,
   BackgroundVariant,
   Controls,
+  MarkerType,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
@@ -12,10 +13,11 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import type { AtlasIndex } from '../../core/atlas'
-import { entityName, viewNodeIds, viewRelations } from '../../core/atlas'
+import { entityName, neighborClosure } from '../../core/atlas'
 import type { AtlasAction, AtlasState, ZoomTier } from '../../core/state'
+import type { EntityId } from '../../core/types'
+import { buildMapModel } from './mapModel'
 import type { ViewDef } from '../../core/types'
-import { layoutView } from '../layout'
 import { AtlasNode, GroupBox, type AtlasFlowNode, type GroupFlowNode } from './AtlasNode'
 
 interface Props {
@@ -36,12 +38,13 @@ function tierOf(zoom: number): ZoomTier {
 
 function MapInner({ atlas, view, state, dispatch, onOpenDossier }: Props) {
   const { fitView, setCenter } = useReactFlow()
-  const zoomTier = state.zoomTier
-  const lastTier = useRef<ZoomTier>(zoomTier)
+  const lastTier = useRef<ZoomTier>(state.zoomTier)
 
-  const layout = useMemo(() => layoutView(atlas, view), [atlas, view])
-  const viewIds = useMemo(() => viewNodeIds(atlas, view), [atlas, view])
-  const relations = useMemo(() => viewRelations(atlas, view, viewIds), [atlas, view, viewIds])
+  const baseLayout = useMemo(
+    () => buildMapModel(atlas, view, state),
+    [atlas, view, state],
+  )
+  const layout = baseLayout
 
   const pathNodeId = useMemo(() => {
     if (!state.pathId) return null
@@ -49,13 +52,14 @@ function MapInner({ atlas, view, state, dispatch, onOpenDossier }: Props) {
     return path?.steps[state.pathStepIndex]?.nodeId ?? null
   }, [atlas, state.pathId, state.pathStepIndex])
 
-  const rawFocusId = state.selectedId ?? pathNodeId
-  const focusId = rawFocusId && viewIds.includes(rawFocusId) ? rawFocusId : null
+  const focusId = state.selectedId ?? pathNodeId
   const neighborSet = useMemo(
     () => new Set(focusId ? atlas.neighbors.get(focusId) ?? [] : []),
     [atlas, focusId],
   )
   const highlightSet = useMemo(() => new Set(state.highlightIds), [state.highlightIds])
+  const extraSet = useMemo(() => new Set(layout.extraIds), [layout.extraIds])
+
   const pathEdges = useMemo(() => {
     if (!state.pathId) return new Set<string>()
     const path = atlas.pathById.get(state.pathId)
@@ -80,7 +84,8 @@ function MapInner({ atlas, view, state, dispatch, onOpenDossier }: Props) {
     }))
 
     const placed = layout.nodes.filter((p) => {
-      if (zoomTier === 'far') {
+      if (p.extra) return true
+      if (state.zoomTier === 'far') {
         const entity = atlas.entityById.get(p.id)
         return Boolean(entity?.anchor) || p.id === focusId || highlightSet.has(p.id)
       }
@@ -95,7 +100,8 @@ function MapInner({ atlas, view, state, dispatch, onOpenDossier }: Props) {
         Boolean(focusId) &&
         p.id !== focusId &&
         !neighborSet.has(p.id) &&
-        !highlightSet.has(p.id)
+        !highlightSet.has(p.id) &&
+        !(p.extra && neighborSet.has(p.id))
       return {
         id: p.id,
         type: 'atlas',
@@ -112,21 +118,36 @@ function MapInner({ atlas, view, state, dispatch, onOpenDossier }: Props) {
           isHighlight: highlightSet.has(p.id) && p.id !== focusId,
           isDim,
           step: view.layout === 'pipeline' ? entity.flowOrder : undefined,
+          isExtra: Boolean(p.extra),
         },
         zIndex: 2,
       }
     })
 
     return [...groupNodes, ...entityNodes]
-  }, [atlas, layout, zoomTier, focusId, neighborSet, highlightSet])
+  }, [atlas, layout, state.zoomTier, focusId, neighborSet, highlightSet, view.layout])
 
   const edges = useMemo<Edge[]>(() => {
     const primary = new Set(view.primaryKinds ?? view.relationKinds)
+    const viewKinds = new Set(view.relationKinds)
+    const visible = new Set([...layout.nodeIds, ...extraSet])
+    const expandedRoots = new Set(Object.keys(state.expandedDepth))
+    const expandedClosure = new Set<EntityId>(
+      expandedRoots.size > 0
+        ? neighborClosure(atlas, [...expandedRoots], 2, 80).filter((id) => visible.has(id))
+        : [],
+    )
     const result: Edge[] = []
+    const arrow = (color: string, strong: boolean) => ({
+      type: MarkerType.ArrowClosed,
+      color,
+      width: strong ? 14 : 10,
+      height: strong ? 14 : 10,
+    })
 
     // 生产流程视角：按顺序补一条主线，让「左到右」的推进关系可见
     if (view.layout === 'pipeline') {
-      const ordered = [...viewIds].sort(
+      const ordered = [...layout.nodeIds].sort(
         (a, b) => (atlas.entityById.get(a)?.flowOrder ?? 999) - (atlas.entityById.get(b)?.flowOrder ?? 999),
       )
       for (let i = 0; i < ordered.length - 1; i += 1) {
@@ -135,39 +156,51 @@ function MapInner({ atlas, view, state, dispatch, onOpenDossier }: Props) {
           source: ordered[i],
           target: ordered[i + 1],
           type: 'default',
-          style: { stroke: '#f59e0b', strokeWidth: 1.4, opacity: 0.55 },
-          markerEnd: { type: 'arrowclosed' as never, color: '#f59e0b', width: 14, height: 14 },
+          style: { stroke: '#f59e0b', strokeWidth: 1.2, opacity: 0.5 },
+          markerEnd: arrow('#f59e0b', false),
           zIndex: 1,
         })
       }
     }
 
-    for (const rel of relations) {
+    for (const rel of atlas.domain.relations) {
+      if (!visible.has(rel.from) || !visible.has(rel.to)) continue
       const kindMeta = atlas.kindById.get(rel.kind)
-      const touchesFocus =
-        focusId !== null && (rel.from === focusId || rel.to === focusId)
+      const touchesFocus = focusId !== null && (rel.from === focusId || rel.to === focusId)
       const onPath = pathEdges.has(`${rel.from}|${rel.to}`)
-      const touchesHighlight = highlightSet.size > 0 && (highlightSet.has(rel.from) || highlightSet.has(rel.to))
-      const inPathView = Boolean(state.pathId)
+      const touchesHighlight =
+        highlightSet.size > 0 && (highlightSet.has(rel.from) || highlightSet.has(rel.to))
+      // 展开时只画「根节点 ↔ 邻居」以及「视角外节点 ↔ 它的挂载点」，避免拉出满天连线
+      const rootEdge =
+        expandedRoots.size > 0 &&
+        ((expandedRoots.has(rel.from) && expandedClosure.has(rel.to)) ||
+          (expandedRoots.has(rel.to) && expandedClosure.has(rel.from)))
+      const parentEdge =
+        layout.parentOf[rel.from] === rel.to || layout.parentOf[rel.to] === rel.from
+      const inExpansion = rootEdge || parentEdge
 
-      let visible = false
-      if (inPathView) visible = onPath
-      else if (focusId) visible = touchesFocus || touchesHighlight
-      else if (highlightSet.size > 0) visible = touchesHighlight
-      else visible = primary.has(rel.kind) && (rel.weight ?? 2) <= 2
+      let show = false
+      if (state.pathId) show = onPath
+      else if (focusId) show = touchesFocus || touchesHighlight || inExpansion
+      else if (highlightSet.size > 0) show = touchesHighlight
+      else if (expandedRoots.size > 0) show = inExpansion
+      else show = primary.has(rel.kind) && (rel.weight ?? 2) <= 2
 
-      if (!visible) continue
+      if (!show) continue
 
-      const strong = touchesFocus || onPath || touchesHighlight
+      // 展开与局部节点允许显示视角外的关系类型，但仍限定在可见节点之间
+      if (!viewKinds.has(rel.kind) && !inExpansion) continue
+
+      const strong = touchesFocus || onPath || touchesHighlight || rootEdge
       const color = kindMeta?.color ?? '#5b7086'
-      const label = strong ? kindMeta?.label : undefined
+      const directed = rel.directed !== false
 
       result.push({
         id: `${rel.from}-${rel.to}-${rel.kind}-${result.length}`,
         source: rel.from,
         target: rel.to,
         type: 'default',
-        label,
+        label: strong ? kindMeta?.label : undefined,
         labelShowBg: true,
         labelBgPadding: [4, 2],
         labelBgStyle: { fill: '#0c141d', fillOpacity: 0.9 },
@@ -176,14 +209,15 @@ function MapInner({ atlas, view, state, dispatch, onOpenDossier }: Props) {
           stroke: color,
           strokeWidth: onPath ? 2 : strong ? 1.5 : 1,
           strokeDasharray: kindMeta?.dashed ? '5 4' : undefined,
-          opacity: strong ? 0.9 : 0.26,
+          opacity: strong ? 0.9 : inExpansion ? 0.34 : 0.26,
         },
+        markerEnd: directed ? arrow(color, strong) : undefined,
         animated: onPath,
         zIndex: strong ? 3 : 1,
       })
     }
     return result
-  }, [atlas, relations, focusId, highlightSet, pathEdges, state.pathId, view])
+  }, [atlas, layout, extraSet, state.pathId, state.expandedDepth, focusId, highlightSet, pathEdges, view])
 
   const onNodeClick: NodeMouseHandler = useCallback(
     (_event, node) => {
@@ -219,13 +253,13 @@ function MapInner({ atlas, view, state, dispatch, onOpenDossier }: Props) {
     const placed = layout.nodes.find((p) => p.id === focusId)
     if (!placed) return
     const timer = setTimeout(() => {
-      setCenter(placed.x + placed.width / 2, placed.y + placed.height / 2, {
-        zoom: 1,
-        duration: 450,
-      })
+      const zoom = layout.nodeIds.length > 30 ? 0.82 : 1
+      setCenter(placed.x + placed.width / 2, placed.y + placed.height / 2, { zoom, duration: 450 })
     }, 80)
     return () => clearTimeout(timer)
   }, [focusId, layout, setCenter])
+
+
 
   return (
     <ReactFlow

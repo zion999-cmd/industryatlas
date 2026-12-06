@@ -2,6 +2,7 @@ import type { AtlasIndex } from '../../core/atlas'
 import { entityName } from '../../core/atlas'
 import type { AtlasAction, AtlasState } from '../../core/state'
 import { CERTAINTY_LABEL, type Entity, type Profile } from '../../core/types'
+import { focusNode } from '../lib/navigate'
 
 const FIELD_LABELS: Record<keyof Profile, string> = {
   what: '是什么',
@@ -47,7 +48,17 @@ function fieldValue(key: keyof Profile, value: unknown): string | null {
   return null
 }
 
-function EntityDossier({ atlas, entity, dispatch }: { atlas: AtlasIndex; entity: Entity; dispatch: (a: AtlasAction) => void }) {
+function EntityDossier({
+  atlas,
+  entity,
+  state,
+  dispatch,
+}: {
+  atlas: AtlasIndex
+  entity: Entity
+  state: AtlasState
+  dispatch: (a: AtlasAction) => void
+}) {
   const typeMeta = atlas.typeById.get(entity.type)
   const cluster = atlas.clusterById.get(entity.clusterId)
   const level = entity.levelId ? atlas.levelById.get(entity.levelId) : undefined
@@ -107,7 +118,7 @@ function EntityDossier({ atlas, entity, dispatch }: { atlas: AtlasIndex; entity:
                         <button
                           key={id}
                           className="node-link"
-                          onClick={() => dispatch({ type: 'select', nodeId: id, label: entityName(atlas, id) })}
+                          onClick={() => focusNode(atlas, state, dispatch, id)}
                         >
                           {entityName(atlas, id)}
                         </button>
@@ -140,7 +151,7 @@ function EntityDossier({ atlas, entity, dispatch }: { atlas: AtlasIndex; entity:
                 <button
                   key={id}
                   className="node-link"
-                  onClick={() => dispatch({ type: 'select', nodeId: id, label: entityName(atlas, id) })}
+                  onClick={() => focusNode(atlas, state, dispatch, id)}
                 >
                   {entityName(atlas, id)}
                 </button>
@@ -161,7 +172,7 @@ function EntityDossier({ atlas, entity, dispatch }: { atlas: AtlasIndex; entity:
               <button
                 key={`${rel.from}-${rel.to}-${rel.kind}-${index}`}
                 className="relation-row"
-                onClick={() => dispatch({ type: 'select', nodeId: otherId, label: entityName(atlas, otherId) })}
+                onClick={() => focusNode(atlas, state, dispatch, otherId)}
                 data-testid="relation-row"
               >
                 <span>
@@ -255,5 +266,5 @@ export function Dossier({ atlas, state, dispatch }: Props) {
     )
   }
 
-  return <EntityDossier atlas={atlas} entity={entity} dispatch={dispatch} />
+  return <EntityDossier atlas={atlas} entity={entity} state={state} dispatch={dispatch} />
 }

@@ -6,30 +6,53 @@ export interface CopilotConfig {
   baseUrl: string
   model: string
   apiKey: string
+  /** 用户是否明确选择「记住凭证（仅本机）」 */
+  remember?: boolean
 }
 
-const STORAGE_KEY = 'industry-atlas.copilot.config'
+const SESSION_KEY = 'industry-atlas.copilot.config'
+const PERSIST_KEY = 'industry-atlas.copilot.config.persisted'
 
-export const emptyConfig: CopilotConfig = { baseUrl: '', model: '', apiKey: '' }
+export const emptyConfig: CopilotConfig = { baseUrl: '', model: '', apiKey: '', remember: false }
 
+/**
+ * 凭证默认只放在 sessionStorage（关闭标签页即失效）。
+ * 只有用户主动勾选「记住凭证」才写入 localStorage，且不做任何服务端持久化。
+ */
 export function loadConfig(): CopilotConfig {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return emptyConfig
-    const parsed = JSON.parse(raw) as Partial<CopilotConfig>
-    return {
-      baseUrl: parsed.baseUrl ?? '',
-      model: parsed.model ?? '',
-      apiKey: parsed.apiKey ?? '',
+  const read = (storage: Storage, key: string): Partial<CopilotConfig> | null => {
+    try {
+      const raw = storage.getItem(key)
+      return raw ? (JSON.parse(raw) as Partial<CopilotConfig>) : null
+    } catch {
+      return null
     }
-  } catch {
-    return emptyConfig
+  }
+  const persisted = read(localStorage, PERSIST_KEY)
+  const session = read(sessionStorage, SESSION_KEY)
+  const source = persisted ?? session
+  if (!source) return emptyConfig
+  return {
+    baseUrl: source.baseUrl ?? '',
+    model: source.model ?? '',
+    apiKey: source.apiKey ?? '',
+    remember: Boolean(persisted),
   }
 }
 
 export function saveConfig(config: CopilotConfig): void {
+  const payload = {
+    baseUrl: config.baseUrl,
+    model: config.model,
+    apiKey: config.apiKey,
+  }
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(config))
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(payload))
+    if (config.remember) {
+      localStorage.setItem(PERSIST_KEY, JSON.stringify(payload))
+    } else {
+      localStorage.removeItem(PERSIST_KEY)
+    }
   } catch {
     /* 隐私模式下忽略 */
   }
@@ -37,7 +60,8 @@ export function saveConfig(config: CopilotConfig): void {
 
 export function clearConfig(): void {
   try {
-    localStorage.removeItem(STORAGE_KEY)
+    sessionStorage.removeItem(SESSION_KEY)
+    localStorage.removeItem(PERSIST_KEY)
   } catch {
     /* ignore */
   }
@@ -50,6 +74,11 @@ export interface AskResult {
   status?: number
 }
 
+export interface ServerStatus {
+  serverKeyConfigured: boolean
+  serverMode: 'server' | 'user' | null
+}
+
 export async function askModel(
   atlas: AtlasIndex,
   state: AtlasState,
@@ -58,16 +87,21 @@ export async function askModel(
   config: CopilotConfig,
 ): Promise<AskResult> {
   const messages = [
-    { role: 'system' as const, content: buildSystemPrompt(atlas, state) },
+    { role: 'system' as const, content: buildSystemPrompt(atlas, state, question) },
     ...history.slice(-6),
     { role: 'user' as const, content: buildUserPrompt(question, state) },
   ]
+
+  // 用户自带凭证 → 只用自己的地址；否则交给服务端配置（服务端凭证只发服务端地址）
+  const requestConfig = config.apiKey
+    ? { baseUrl: config.baseUrl, model: config.model, apiKey: config.apiKey }
+    : { model: config.model }
 
   try {
     const res = await fetch('/api/copilot', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ messages, config }),
+      body: JSON.stringify({ messages, config: requestConfig }),
     })
     if (!res.ok) {
       const data = await res.json().catch(() => ({}))
@@ -84,12 +118,16 @@ export async function askModel(
   }
 }
 
-export async function fetchServerStatus(): Promise<{ serverKeyConfigured: boolean; baseUrl: string | null; model: string | null }> {
+export async function fetchServerStatus(): Promise<ServerStatus> {
   try {
     const res = await fetch('/api/copilot/status')
-    if (!res.ok) return { serverKeyConfigured: false, baseUrl: null, model: null }
-    return await res.json()
+    if (!res.ok) return { serverKeyConfigured: false, serverMode: null }
+    const data = (await res.json()) as Partial<ServerStatus>
+    return {
+      serverKeyConfigured: Boolean(data.serverKeyConfigured),
+      serverMode: data.serverMode ?? null,
+    }
   } catch {
-    return { serverKeyConfigured: false, baseUrl: null, model: null }
+    return { serverKeyConfigured: false, serverMode: null }
   }
 }

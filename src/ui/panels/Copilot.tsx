@@ -87,11 +87,6 @@ export function Copilot({ atlas, state, dispatch }: Props) {
     fetchServerStatus().then((status) => {
       if (!alive) return
       setServerKey(status.serverKeyConfigured)
-      setConfig((prev) => ({
-        baseUrl: prev.baseUrl || status.baseUrl || '',
-        model: prev.model || status.model || '',
-        apiKey: prev.apiKey,
-      }))
     })
     return () => {
       alive = false
@@ -102,10 +97,9 @@ export function Copilot({ atlas, state, dispatch }: Props) {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
   }, [messages])
 
-  const modelReady = useMemo(
-    () => Boolean(config.baseUrl && config.model && (config.apiKey || serverKey)),
-    [config, serverKey],
-  )
+  // 两种模式互斥：自带凭证需要地址+模型；否则依赖服务端配置
+  const userModeReady = Boolean(config.apiKey && config.baseUrl && config.model)
+  const modelReady = useMemo(() => userModeReady || serverKey, [userModeReady, serverKey])
 
   const runOps = (ops: unknown[]): { applied: string[]; rejected: string[] } => {
     const valid: CopilotOp[] = []
@@ -116,7 +110,7 @@ export function Copilot({ atlas, state, dispatch }: Props) {
       else rejected.push(result.reason)
     }
     if (valid.length > 0) {
-      const { actions, applied } = opsToActions(atlas, valid)
+      const { actions, applied } = opsToActions(atlas, state, valid)
       actions.forEach((action) => dispatch(action))
       dispatch({ type: 'notice', message: `Copilot 已联动地图：${applied.join('；')}` })
       return { applied, rejected }
@@ -266,18 +260,28 @@ export function Copilot({ atlas, state, dispatch }: Props) {
               />
             </label>
             <label>
-              API Key（仅存本机浏览器，不进代码与仓库）
+              API Key（默认只存在当前标签页，不进代码与仓库）
               <input
                 type="password"
-                placeholder={serverKey ? '已在服务端环境变量中配置' : 'sk-...'}
+                placeholder={serverKey ? '留空则使用服务端凭证' : 'sk-...'}
                 value={config.apiKey}
                 onChange={(e) => updateConfig({ apiKey: e.target.value })}
                 data-testid="copilot-api-key"
               />
             </label>
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={Boolean(config.remember)}
+                onChange={(e) => updateConfig({ remember: e.target.checked })}
+                data-testid="copilot-remember"
+              />
+              <span className="hint">记住凭证（仅本机浏览器，明示后才会持久化）</span>
+            </label>
             <div className="row">
               <span className="hint">
-                请求经由本地最小代理转发（/api/copilot），凭证不会写入构建产物。
+                请求经由本地最小代理转发（/api/copilot）。服务端凭证只会发往服务端配置的地址，
+                自定义地址必须同时使用你自己的 Key。
               </span>
             </div>
             <div className="row">

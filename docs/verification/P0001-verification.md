@@ -24,7 +24,7 @@ dist/assets/index-*.js          579.31 kB │ gzip: 196.62 kB
 本次结果：
 
 ```
-entities=246  relations=337
+entities=246  relations=349
 error = 0
 warn  = 0
 ```
@@ -90,6 +90,8 @@ $ node scripts/prod-smoke（临时脚本）
 | `docs/screenshots/07-copilot.png` | Copilot 本地规则回答 + 地图联动（切到商业模式视角 + 打开 9.9 路径） |
 | `docs/screenshots/08-production-build.png` | 生产构建（`npm run serve`）实际渲染 |
 | `docs/screenshots/09-platform-chain.png` | 内容平台的经营链路解剖（上游 → 产品 → 获客 → 客户 → 收入 → 成本 → 复购） |
+| `docs/screenshots/10-cross-view-focus.png` | 跨视角定位：点「模型厂商」后自动切到参与主体视角并高亮 |
+| `docs/screenshots/11-neighbor-expand.png` | Copilot 触发 depth=2 邻居展开，视角外节点带「视角外」标记 |
 
 ## 7. Copilot 真实模型调用状态
 
@@ -126,3 +128,107 @@ npm run dev
 | 理解单点收入与全局利润的区别 | ✅ | `local-vs-global` 计算器 + `case-workflow-loss` |
 | Copilot 提问并联动地图 | ✅（Mock / 本地规则） | e2e 第 6–9 项 |
 | 无模型服务时正常使用 | ✅ | e2e「无模型服务时」 |
+
+
+---
+
+# 整改回归（P0001 定点整改，同日第二轮）
+
+基线：`feat/p0001-atlas @ 45f414c`。本轮只修交互断点、上下文与凭证安全，未改动整体架构。
+
+## A. 交互连续性
+
+改动要点：
+
+- `pickViewForNode`：按「同类节点占比 + 视角聚焦度」为节点选目标视角。
+- `focusNode` 统一入口：档案关系跳转、经营链路跳转、历史返回（连视角一起恢复）、路径步骤（就地展开模式）、Copilot `focus_node`。
+- `buildMapModel`：视角内布局 + 视角外节点按锚点环形摆放（最多 14 个，带「视角外」标记）；
+  `expand_neighbors` 的 depth=1/2 通过邻居闭包真正落到画布上，只画「根↔邻居、挂载点↔子节点」的边。
+- 所有有向关系渲染箭头（按关系类型着色），资金/技术/内容/权利/服务方向可见。
+- 知识校验新增「实体必须属于至少一个视角」，当前 246/246 覆盖。
+
+真实浏览器验证（`npx playwright test`，17 项全绿）：
+
+```
+✓ 首屏可见完整产业结构，无控制台错误
+✓ 点击节点获得档案，可沿关系连续探索并返回
+✓ 切换视角不丢失当前探索对象
+✓ 认知路径逐步推进
+✓ 经济模型可实际计算并可调参
+✓ 无模型服务时 Copilot 用本地规则联动地图
+✓ 从档案点击视角外节点：自动切视角并真正定位
+✓ 历史返回会恢复到当时的视角与节点
+✓ 资金关系带方向箭头（边 id = money-in-recharge-revenue-share，含 marker-end）
+✓ 路径推进时节点、档案、步骤保持一致
+✓ 路径选到视角外节点时就地展开，不丢失路径上下文
+✓ expand_neighbors 真的把邻居节点和连线画到地图上（workflow-vendor 与 depth=2 的 task-queue 均可见）
+✓ highlight_nodes 能处理当前视角之外的合法节点（advertiser 不在结构视角仍可见）
+✓ 无选中节点时，Copilot 请求里带的是详细知识而不是节点名列表
+✓ Mock 模型回答触发合法操作并联动地图
+✓ 非法操作被客户端拒绝，地图不受影响
+✓ 模型服务不可用时降级为本地规则，地图仍可用
+```
+
+## B. Copilot 知识上下文
+
+新增 `src/core/retrieval.ts`（纯本地，无向量库 / 无外部服务）：
+
+- 问题分词（中文二元组 + 英文词）→ 名称/英文名/标签/解释正文加权打分；
+- 选中节点、高亮、当前路径步骤作为种子；
+- 生成知识简报：分类、事实性质、来源状态、通俗/专业解释、档案字段、经营链路（含可能缺失）、关系（含方向与语义）、相关路径；
+- 预算 9000 字符，先保档案再保关系。
+
+无选中节点时的探针测试（Mock 回读系统提示）：
+
+```json
+{"brief": true, "case99": true, "freeAudience": true, "toolVendor": true,
+ "profileFields": true, "chain": true, "certainty": true}
+```
+
+三个样例问题的请求规模：9.9 元 12.6k 字符 · 免费观众 11.3k · 工具商 13.4k（含 id 目录）。
+
+## C. 代理安全
+
+单元/集成测试 15 项（`tests/unit/proxy.test.ts`，起假上游 + 假代理走真实 HTTP）：
+
+```
+✓ 服务端模式：只使用服务端地址与模型
+✓ 服务端模式允许改模型名，拒绝客户端改地址（config_conflict，且不发起上游请求）
+✓ 用户模式：用用户 Key，服务端 Key 不会被发送
+✓ 用户模式缺少地址/模型 → 拒绝（不继承服务端配置）
+✓ 拒绝非法协议、URL 内嵌账号、非法类型
+✓ 没有凭证 → missing_credentials
+✓ 同源通过；跨站 / 白名单外 / Sec-Fetch-Site: cross-site 拒绝
+✓ 非 JSON 请求体 → 415
+✓ 非法 messages / 非法 config → 400
+✓ 上游 500 → 502，响应中不含上游正文与任何凭证
+✓ 状态接口不暴露地址与凭证
+```
+
+其他：`npm run serve` 默认 `127.0.0.1`；凭证默认只进 `sessionStorage`，
+勾选「记住凭证」才写 `localStorage`；`.env.example` 增加 `ATLAS_ALLOWED_ORIGINS` 与 `HOST`。
+
+## D. 内容修正
+
+- `RAG`：改为「关键词 / 向量 / 混合检索皆可」，不再把向量检索说成前提。
+- `Embedding`：说明它是向量检索的基础，但 RAG 不强制使用向量检索。
+- `GPU 集群 / 算力租赁`：补充「推理也可在 CPU/NPU 等加速器上执行」。
+- `免费观众` 与 `case-free-audience-value`：明确「价值 ≠ 收入 ≠ 每位观众的净利润」。
+- 产业结构视角读图提示：补充「层与层之间没有固定收费关系」。
+- 参与主体视角：新增 12 条主体间关系（剧本商、工具商、课程商、平台、观众、模型厂商等），
+  并把 `sells_to / pays / serves` 设为主显示关系；主体关系不再只藏在档案文字里。
+
+## E. 本轮验证汇总
+
+```
+npx tsc --noEmit   → 0 error
+npx vitest run     → 50 passed（4 files：knowledge 6 / core 24 / retrieval 11 / proxy 15）
+npx playwright test→ 17 passed
+npm run build      → ✓（582 kB js / 30 kB css）
+fresh clone 复测    → 安装、类型、单测、e2e 全绿
+```
+
+## F. Copilot 真实模型状态（未变）
+
+**仍未验证。** 本环境没有可用凭证；所有 Copilot 结论来自 Mock 与本地规则，
+不得表述为真实模型验收通过。复现方式见本文件第 7 节。

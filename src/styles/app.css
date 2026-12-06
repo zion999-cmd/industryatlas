@@ -398,6 +398,17 @@ select:focus {
 .atlas-node.is-anchor .n-name {
   font-weight: 640;
 }
+.atlas-node.is-extra {
+  border-style: dashed;
+}
+.atlas-node .n-extra {
+  margin-left: auto;
+  font-size: 8px;
+  padding: 0 3px;
+  border-radius: 3px;
+  border: 1px solid rgba(125, 211, 252, 0.45);
+  color: #9ad8f7;
+}
 .atlas-node .n-step {
   margin-left: auto;
   font-size: 9px;
@@ -806,6 +817,14 @@ select:focus {
   display: flex;
   gap: 8px;
   align-items: center;
+}
+.settings .checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.settings .checkbox-row input {
+  width: auto;
 }
 .settings .hint {
   color: var(--muted);

@@ -11,6 +11,8 @@ import { handleCopilotRequest } from './copilot.mjs'
 
 const root = resolve(fileURLToPath(new URL('../dist', import.meta.url)))
 const port = Number(process.env.PORT ?? 4173)
+// 默认只绑定本机，避免把带凭证的代理暴露到局域网
+const host = process.env.HOST ?? '127.0.0.1'
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -53,7 +55,7 @@ const server = createServer(async (req, res) => {
   }
 })
 
-server.listen(port, () => {
-  console.log(`Industry Atlas 已启动： http://localhost:${port}`)
+server.listen(port, host, () => {
+  console.log(`Industry Atlas 已启动： http://${host}:${port}`)
   console.log(`模型代理： POST /api/copilot （凭证可用环境变量 ATLAS_API_KEY 提供）`)
 })

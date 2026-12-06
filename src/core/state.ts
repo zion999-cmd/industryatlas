@@ -15,8 +15,8 @@ export interface AtlasState {
   compareIds: EntityId[]
   highlightIds: EntityId[]
   highlightLabel: string | null
-  /** 已展开邻居的节点：展开后显示其邻居之间的关系说明 */
-  expandedIds: EntityId[]
+  /** 已展开的邻居：nodeId → 展开层数（1 或 2） */
+  expandedDepth: Record<EntityId, number>
   pathId: PathId | null
   pathStepIndex: number
   trail: TrailEntry[]
@@ -34,7 +34,7 @@ export const initialState = (viewId: ViewId): AtlasState => ({
   compareIds: [],
   highlightIds: [],
   highlightLabel: null,
-  expandedIds: [],
+  expandedDepth: {},
   pathId: null,
   pathStepIndex: 0,
   trail: [],
@@ -52,7 +52,7 @@ export type AtlasAction =
   | { type: 'setTier'; tier: ZoomTier }
   | { type: 'setTab'; tab: RightPanelTab }
   | { type: 'highlight'; nodeIds: EntityId[]; label?: string | null }
-  | { type: 'expandNeighbors'; nodeId: EntityId }
+  | { type: 'expandNeighbors'; nodeId: EntityId; depth?: number }
   | { type: 'collapseNeighbors'; nodeId: EntityId }
   | { type: 'compare'; nodeIds: EntityId[] }
   | { type: 'clearCompare' }
@@ -95,7 +95,15 @@ export function atlasReducer(state: AtlasState, action: AtlasAction): AtlasState
       }
       const trail = state.trail.slice(0, -1)
       const prev = trail[trail.length - 1]
-      return { ...state, trail, selectedId: prev.nodeId, notice: null, tab: 'dossier' }
+      return {
+        ...state,
+        trail,
+        selectedId: prev.nodeId,
+        viewId: prev.viewId,
+        expandedDepth: {},
+        notice: null,
+        tab: 'dossier',
+      }
     }
     case 'clearSelection':
       return { ...state, selectedId: null, highlightIds: [], highlightLabel: null }
@@ -104,6 +112,7 @@ export function atlasReducer(state: AtlasState, action: AtlasAction): AtlasState
       return {
         ...state,
         viewId: action.viewId,
+        expandedDepth: {},
         notice: state.selectedId ? '已保留当前探索对象，只切换了观察视角。' : null,
       }
     }
@@ -117,15 +126,18 @@ export function atlasReducer(state: AtlasState, action: AtlasAction): AtlasState
         highlightIds: action.nodeIds,
         highlightLabel: action.label ?? null,
       }
-    case 'expandNeighbors':
-      return state.expandedIds.includes(action.nodeId)
-        ? state
-        : { ...state, expandedIds: [...state.expandedIds, action.nodeId] }
-    case 'collapseNeighbors':
-      return {
-        ...state,
-        expandedIds: state.expandedIds.filter((id) => id !== action.nodeId),
-      }
+    case 'expandNeighbors': {
+      const depth = action.depth === 2 ? 2 : 1
+      const current = state.expandedDepth[action.nodeId] ?? 0
+      if (current >= depth) return state
+      return { ...state, expandedDepth: { ...state.expandedDepth, [action.nodeId]: depth } }
+    }
+    case 'collapseNeighbors': {
+      if (!(action.nodeId in state.expandedDepth)) return state
+      const next = { ...state.expandedDepth }
+      delete next[action.nodeId]
+      return { ...state, expandedDepth: next }
+    }
     case 'compare':
       return { ...state, compareIds: action.nodeIds, tab: 'dossier' }
     case 'clearCompare':

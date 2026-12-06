@@ -1,6 +1,6 @@
 import type { AtlasIndex } from '../../core/atlas'
-import { entityName } from '../../core/atlas'
 import type { AtlasAction, AtlasState } from '../../core/state'
+import { focusNode } from '../lib/navigate'
 
 interface Props {
   atlas: AtlasIndex
@@ -80,7 +80,7 @@ export function LeftRail({ atlas, state, dispatch, onOpenEconomics }: Props) {
                 if (path.viewId) dispatch({ type: 'switchView', viewId: path.viewId })
                 dispatch({ type: 'showPath', pathId: path.id })
                 const first = path.steps[0]
-                if (first) dispatch({ type: 'select', nodeId: first.nodeId, label: entityName(atlas, first.nodeId) })
+                if (first) focusNode(atlas, state, dispatch, first.nodeId, { quiet: true, mode: 'local' })
               }}
               data-testid={`path-${path.id}`}
             >

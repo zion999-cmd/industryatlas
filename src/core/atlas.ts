@@ -143,3 +143,79 @@ export function relationSentence(atlas: AtlasIndex, rel: Relation): string {
 export function pathById(atlas: AtlasIndex, id: PathId): GuidedPath | undefined {
   return atlas.pathById.get(id)
 }
+
+/* ── 视角定位与局部展开 ───────────────────────────────── */
+
+const viewNodeCache = new WeakMap<AtlasIndex, Map<ViewId, EntityId[]>>()
+
+/** 视角节点集合（带缓存，用于「这个节点在哪个视角里」这类高频查询）。 */
+export function cachedViewNodeIds(atlas: AtlasIndex, viewId: ViewId): EntityId[] {
+  let cache = viewNodeCache.get(atlas)
+  if (!cache) {
+    cache = new Map()
+    viewNodeCache.set(atlas, cache)
+  }
+  const hit = cache.get(viewId)
+  if (hit) return hit
+  const view = atlas.viewById.get(viewId)
+  const ids = view ? viewNodeIds(atlas, view) : []
+  cache.set(viewId, ids)
+  return ids
+}
+
+export function viewContains(atlas: AtlasIndex, viewId: ViewId, nodeId: EntityId): boolean {
+  return cachedViewNodeIds(atlas, viewId).includes(nodeId)
+}
+
+export function viewsContaining(atlas: AtlasIndex, nodeId: EntityId): ViewId[] {
+  return atlas.domain.views
+    .filter((v) => cachedViewNodeIds(atlas, v.id).includes(nodeId))
+    .map((v) => v.id)
+}
+
+/**
+ * 为一个节点挑选「能在地图上定位它」的视角。
+ * 当前视角包含它时保持不动；否则选覆盖它的、节点最少的视角（最聚焦）。
+ */
+export function pickViewForNode(
+  atlas: AtlasIndex,
+  nodeId: EntityId,
+  preferredViewId?: ViewId,
+): ViewId | null {
+  if (preferredViewId && viewContains(atlas, preferredViewId, nodeId)) return preferredViewId
+  const candidates = viewsContaining(atlas, nodeId)
+  if (candidates.length === 0) return null
+  const entity = atlas.entityById.get(nodeId)
+  // 计分：同类节点在视角里的占比越高越「对口」，同时轻微偏好更聚焦（节点更少）的视角
+  const score = (viewId: ViewId) => {
+    const ids = cachedViewNodeIds(atlas, viewId)
+    if (!entity) return -ids.length
+    const sameCluster = ids.filter((id) => atlas.entityById.get(id)?.clusterId === entity.clusterId).length
+    return (sameCluster / Math.max(ids.length, 1)) * 100 - ids.length * 0.02
+  }
+  return candidates.sort((a, b) => score(b) - score(a))[0]
+}
+
+/** 以某节点为中心做限定层数的邻居扩展（用于 expand_neighbors 与局部展开）。 */
+export function neighborClosure(
+  atlas: AtlasIndex,
+  roots: EntityId[],
+  depth: number,
+  limit = 40,
+): EntityId[] {
+  const seen = new Set<EntityId>(roots)
+  let frontier = [...roots]
+  for (let d = 0; d < depth; d += 1) {
+    const next: EntityId[] = []
+    for (const id of frontier) {
+      for (const neighbor of atlas.neighbors.get(id) ?? []) {
+        if (seen.has(neighbor)) continue
+        seen.add(neighbor)
+        next.push(neighbor)
+        if (seen.size >= limit) return [...seen]
+      }
+    }
+    frontier = next
+  }
+  return [...seen]
+}

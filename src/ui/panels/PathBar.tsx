@@ -1,6 +1,6 @@
 import type { AtlasIndex } from '../../core/atlas'
-import { entityName } from '../../core/atlas'
 import type { AtlasAction, AtlasState } from '../../core/state'
+import { focusNode } from '../lib/navigate'
 
 interface Props {
   atlas: AtlasIndex
@@ -33,7 +33,7 @@ export function PathBar({ atlas, state, dispatch }: Props) {
             onClick={() => {
               const next = Math.max(index - 1, 0)
               dispatch({ type: 'pathStep', index: next })
-              dispatch({ type: 'select', nodeId: path.steps[next].nodeId, label: entityName(atlas, path.steps[next].nodeId) })
+              focusNode(atlas, state, dispatch, path.steps[next].nodeId, { mode: 'local' })
             }}
           >
             上一步
@@ -43,7 +43,7 @@ export function PathBar({ atlas, state, dispatch }: Props) {
             onClick={() => {
               const next = Math.min(index + 1, path.steps.length - 1)
               dispatch({ type: 'pathStep', index: next })
-              dispatch({ type: 'select', nodeId: path.steps[next].nodeId, label: entityName(atlas, path.steps[next].nodeId) })
+              focusNode(atlas, state, dispatch, path.steps[next].nodeId, { mode: 'local' })
             }}
             data-testid="path-next"
           >
@@ -69,7 +69,10 @@ export function PathBar({ atlas, state, dispatch }: Props) {
               {i > 0 ? <span className="trail-sep">›</span> : null}
               <button
                 className={`trail-chip ${i === state.trail.length - 1 ? 'current' : ''}`}
-                onClick={() => dispatch({ type: 'select', nodeId: entry.nodeId, label: entry.label })}
+                onClick={() => {
+                  dispatch({ type: 'switchView', viewId: entry.viewId })
+                  focusNode(atlas, state, dispatch, entry.nodeId, { quiet: true })
+                }}
               >
                 {entry.label}
               </button>

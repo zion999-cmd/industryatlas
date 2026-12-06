@@ -12,12 +12,13 @@ export interface AtlasNodeData extends Record<string, unknown> {
   isHighlight: boolean
   isDim: boolean
   step?: number
+  isExtra?: boolean
 }
 
 export type AtlasFlowNode = Node<AtlasNodeData, 'atlas'>
 
 function AtlasNodeInner({ data }: NodeProps<AtlasFlowNode>) {
-  const { entity, color, typeGlyph, levelLabel, isSelected, isNeighbor, isHighlight, isDim, step } = data
+  const { entity, color, typeGlyph, levelLabel, isSelected, isNeighbor, isHighlight, isDim, step, isExtra } = data
   const classes = [
     'atlas-node',
     isSelected && 'is-selected',
@@ -25,6 +26,7 @@ function AtlasNodeInner({ data }: NodeProps<AtlasFlowNode>) {
     isHighlight && 'is-highlight',
     isDim && 'is-dim',
     entity.anchor && 'is-anchor',
+    isExtra && 'is-extra',
   ]
     .filter(Boolean)
     .join(' ')
@@ -35,6 +37,7 @@ function AtlasNodeInner({ data }: NodeProps<AtlasFlowNode>) {
         <span className="n-glyph">{typeGlyph}</span>
         <span>{levelLabel}</span>
         {step ? <span className="n-step">#{step}</span> : null}
+        {isExtra ? <span className="n-extra">视角外</span> : null}
         {entity.certainty === 'assumption' || entity.certainty === 'case_parameter' ? (
           <span className="n-badge" title="演示参数，不是行业数据">
             假设

@@ -82,7 +82,7 @@ describe('Copilot 操作契约校验', () => {
 
   it('show_path 会打开路径并选中第一步，同时不强行切换右侧面板', () => {
     const withCopilotTab = atlasReducer(base, { type: 'setTab', tab: 'copilot' })
-    const { actions } = opsToActions(atlas, [{ op: 'show_path', pathId: 'one-ai-video' }])
+    const { actions } = opsToActions(atlas, withCopilotTab, [{ op: 'show_path', pathId: 'one-ai-video' }])
     const next = actions.reduce(atlasReducer, withCopilotTab)
     expect(next.pathId).toBe('one-ai-video')
     expect(next.selectedId).toBe('prompt')
