@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createServer, type Server } from 'node:http'
 import { handleCopilotRequest, resolveRequestConfig, checkRequestOrigin } from '../../server/copilot.mjs'
+import { readPiProfile } from '../../server/pi-config.mjs'
+import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 const ENV_KEYS = ['ATLAS_API_KEY', 'ATLAS_BASE_URL', 'ATLAS_MODEL', 'OPENAI_API_KEY', 'OPENAI_BASE_URL', 'OPENAI_MODEL'] as const
 const savedEnv: Record<string, string | undefined> = {}
@@ -82,6 +86,90 @@ describe('配置解析：用户凭证与服务端凭证严格隔离', () => {
     const result = resolveRequestConfig({}, {})
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.code).toBe('missing_credentials')
+  })
+})
+
+describe('本机 Pi provider 复用', () => {
+  it('从 models.json 自定义 provider 读取 baseUrl / key / model', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'atlas-pi-'))
+    const dir = join(home, '.pi', 'agent')
+    await mkdir(dir, { recursive: true })
+    await writeFile(join(dir, 'settings.json'), JSON.stringify({ defaultProvider: 'myprov', defaultModel: 'my-model' }))
+    await writeFile(
+      join(dir, 'models.json'),
+      JSON.stringify({
+        providers: { myprov: { baseUrl: 'https://api.example.com/v1', apiKey: 'sk-pi', api: 'openai-completions' } },
+      }),
+    )
+    await writeFile(join(dir, 'models-store.json'), JSON.stringify({}))
+    await writeFile(join(dir, 'auth.json'), JSON.stringify({}))
+    const profile = await readPiProfile({ home, env: {} })
+    expect(profile).not.toBeNull()
+    expect(profile?.baseUrl).toBe('https://api.example.com/v1')
+    expect(profile?.apiKey).toBe('sk-pi')
+    expect(profile?.model).toBe('my-model')
+    expect(profile?.source).toBe('models.json')
+  })
+
+  it('内置 provider 用 models-store 的 baseUrl 与 auth.json 的 key', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'atlas-pi-'))
+    const dir = join(home, '.pi', 'agent')
+    await mkdir(dir, { recursive: true })
+    await writeFile(join(dir, 'settings.json'), JSON.stringify({ defaultProvider: 'deepseek', defaultModel: 'deepseek-chat' }))
+    await writeFile(join(dir, 'models.json'), JSON.stringify({ providers: {} }))
+    await writeFile(
+      join(dir, 'models-store.json'),
+      JSON.stringify({ deepseek: { models: [{ id: 'deepseek-chat', baseUrl: 'https://api.deepseek.com', api: 'openai-completions' }] } }),
+    )
+    await writeFile(join(dir, 'auth.json'), JSON.stringify({ deepseek: { type: 'str', key: 'sk-auth' } }))
+    const profile = await readPiProfile({ home, env: { PI_PROVIDER: 'deepseek' } })
+    expect(profile?.baseUrl).toBe('https://api.deepseek.com')
+    expect(profile?.apiKey).toBe('sk-auth')
+    expect(profile?.model).toBe('deepseek-chat')
+  })
+
+  it('缺 provider、缺 key 或非 OpenAI 兼容时不返回配置', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'atlas-pi-'))
+    const dir = join(home, '.pi', 'agent')
+    await mkdir(dir, { recursive: true })
+    await writeFile(join(dir, 'settings.json'), JSON.stringify({ defaultProvider: 'none' }))
+    await writeFile(join(dir, 'models.json'), JSON.stringify({ providers: {} }))
+    await writeFile(join(dir, 'models-store.json'), JSON.stringify({}))
+    await writeFile(join(dir, 'auth.json'), JSON.stringify({}))
+    expect(await readPiProfile({ home, env: {} })).toBeNull()
+
+    await writeFile(
+      join(dir, 'models.json'),
+      JSON.stringify({ providers: { none: { baseUrl: 'https://x.example/v1', apiKey: 'k', api: 'anthropic-messages' } } }),
+    )
+    expect(await readPiProfile({ home, env: {} })).toBeNull()
+  })
+
+  it('Pi 配置只作为服务端模式：客户端传 baseUrl 时仍被拒绝，不会把 Pi key 发往客户端地址', () => {
+    const profile = { baseUrl: 'https://api.deepseek.com', model: 'deepseek-chat', apiKey: 'sk-pi' }
+    const conflict = resolveRequestConfig({ baseUrl: 'https://evil.example/v1' }, {}, profile)
+    expect(conflict.ok).toBe(false)
+    if (!conflict.ok) expect(conflict.code).toBe('config_conflict')
+
+    const server = resolveRequestConfig({}, {}, profile)
+    expect(server.ok).toBe(true)
+    if (!server.ok) return
+    expect(server.mode).toBe('server')
+    expect(server.config.baseUrl).toBe('https://api.deepseek.com')
+    expect(server.config.apiKey).toBe('sk-pi')
+  })
+
+  it('显式环境变量优先于 Pi 配置', () => {
+    const result = resolveRequestConfig(
+      {},
+      { ATLAS_BASE_URL: 'https://env.example/v1', ATLAS_API_KEY: 'sk-env', ATLAS_MODEL: 'env-model' },
+      { baseUrl: 'https://pi.example/v1', apiKey: 'sk-pi', model: 'pi-model' },
+    )
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.config.baseUrl).toBe('https://env.example/v1')
+    expect(result.config.apiKey).toBe('sk-env')
+    expect(result.config.model).toBe('env-model')
   })
 })
 

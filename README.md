@@ -123,6 +123,20 @@ ATLAS_API_KEY=sk-... \
 npm run serve
 ```
 
+**C. 复用本机 Pi 的 provider 配置（推荐本地开发）**
+
+如果这台机器已经用 Pi 配置过模型（`~/.pi/agent/models.json`、`models-store.json`、`auth.json`），
+服务端会**自动只读解析**当前 provider（`PI_PROVIDER` → `settings.json` 的 `defaultProvider`）
+以及模型（`PI_MODEL` → `defaultModel`），把它的 `baseUrl` 与凭证用于 Copilot：
+
+- 优先级：`ATLAS_*` / `OPENAI_*` 环境变量 > 本机 Pi 配置；
+- 只支持 OpenAI 兼容（`api` 含 `openai`/`completions`）的 provider；
+- 凭证只存在于服务端内存，不写入前端、构建产物、Git 或日志；
+- 客户端仍然不能指定地址来使用服务端凭证（会返回 `config_conflict`）；
+- 状态接口只返回 `source: "pi"`，不返回地址、模型或 Key。
+
+可用 `GET /api/copilot/status` 自查：`{"serverKeyConfigured":true,"source":"pi"}`。
+
 Copilot 通过结构化操作控制地图，**所有操作都在客户端校验**，未知节点 / 未知视角 / 非法参数一律拒绝，且 Copilot 不能修改知识数据：
 
 | 操作 | 参数 | 说明 |

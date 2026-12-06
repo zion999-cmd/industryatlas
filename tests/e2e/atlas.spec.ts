@@ -109,6 +109,13 @@ test.describe('Industry Atlas 认知地图', () => {
   })
 
   test('无模型服务时 Copilot 用本地规则联动地图', async ({ page }) => {
+    // 显式指向一个没有服务的端口：不依赖本机是否配置了 Pi / 服务端凭证
+    await page.addInitScript(() => {
+      sessionStorage.setItem(
+        'industry-atlas.copilot.config',
+        JSON.stringify({ baseUrl: 'http://127.0.0.1:4399/v1', model: 'dead-model', apiKey: 'test-key' }),
+      )
+    })
     await page.goto('/')
     await page.getByTestId('tab-copilot').click()
     await page.getByTestId('copilot-input').fill('9.9 元工具包怎么赚钱？')

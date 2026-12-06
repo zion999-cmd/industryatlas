@@ -12,6 +12,8 @@
  * 上游错误正文不转发给客户端。
  */
 
+import { readPiProfileCached } from './pi-config.mjs'
+
 const MAX_BODY_BYTES = 512 * 1024
 const UPSTREAM_TIMEOUT_MS = Number(process.env.ATLAS_TIMEOUT_MS ?? 60000)
 
@@ -48,9 +50,10 @@ export function normalizeBaseUrl(baseUrl) {
  * 解析请求中的模型配置，严格隔离「服务端凭证」与「客户端地址」。
  * @param {unknown} rawConfig
  * @param {Record<string, string | undefined>} env
+ * @param {{ baseUrl?: string, model?: string, apiKey?: string } | null} piProfile 本机 Pi 配置（服务端侧，只读）
  * @returns {ResolveResult}
  */
-export function resolveRequestConfig(rawConfig, env = process.env) {
+export function resolveRequestConfig(rawConfig, env = process.env, piProfile = null) {
   if (rawConfig !== undefined && rawConfig !== null && !isPlainObject(rawConfig)) {
     return { ok: false, status: 400, code: 'invalid_config', message: 'config 必须是对象' }
   }
@@ -65,9 +68,13 @@ export function resolveRequestConfig(rawConfig, env = process.env) {
     return { ok: false, status: 400, code: 'invalid_model', message: '模型名称包含非法字符' }
   }
 
-  const serverBaseUrl = asTrimmedString(env.ATLAS_BASE_URL || env.OPENAI_BASE_URL || '') ?? ''
-  const serverApiKey = asTrimmedString(env.ATLAS_API_KEY || env.OPENAI_API_KEY || '') ?? ''
-  const serverModel = asTrimmedString(env.ATLAS_MODEL || env.OPENAI_MODEL || '') ?? ''
+  // 服务端配置优先级：显式环境变量 > 本机 Pi provider（两者都在服务端，客户端无法指定地址）
+  const envBaseUrl = asTrimmedString(env.ATLAS_BASE_URL || env.OPENAI_BASE_URL || '') ?? ''
+  const envApiKey = asTrimmedString(env.ATLAS_API_KEY || env.OPENAI_API_KEY || '') ?? ''
+  const envModel = asTrimmedString(env.ATLAS_MODEL || env.OPENAI_MODEL || '') ?? ''
+  const serverBaseUrl = envBaseUrl || (asTrimmedString(piProfile?.baseUrl ?? '') ?? '')
+  const serverApiKey = envApiKey || (asTrimmedString(piProfile?.apiKey ?? '') ?? '')
+  const serverModel = envModel || (asTrimmedString(piProfile?.model ?? '') ?? '')
 
   // 用户自带凭证：只能用用户自己的地址，绝不继承服务端配置
   if (apiKey) {
@@ -226,12 +233,16 @@ export async function handleCopilotRequest(req, res) {
   const url = req.url ?? ''
   if (!url.startsWith('/api/copilot')) return false
 
+  const piProfile = await readPiProfileCached()
+
   if (req.method === 'GET' && url.startsWith('/api/copilot/status')) {
-    const resolved = resolveRequestConfig({}, process.env)
+    const resolved = resolveRequestConfig({}, process.env, piProfile)
+    const envKey = Boolean(process.env.ATLAS_API_KEY || process.env.OPENAI_API_KEY)
     sendJson(res, 200, {
       serverKeyConfigured: resolved.ok ? resolved.mode === 'server' : false,
-      // 只回显是否为服务端配置了模式，不回显地址与模型细节之外的信息
       serverMode: resolved.ok ? resolved.mode : null,
+      // 只说明凭证来源，不回显地址、模型或凭证本身
+      source: resolved.ok && resolved.mode === 'server' ? (envKey ? 'env' : piProfile ? 'pi' : null) : null,
     })
     return true
   }
@@ -268,7 +279,7 @@ export async function handleCopilotRequest(req, res) {
     return true
   }
 
-  const resolved = resolveRequestConfig(body.config, process.env)
+  const resolved = resolveRequestConfig(body.config, process.env, piProfile)
   if (!resolved.ok) {
     sendJson(res, resolved.status, { error: resolved.code, message: resolved.message })
     return true

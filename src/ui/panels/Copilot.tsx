@@ -80,6 +80,7 @@ export function Copilot({ atlas, state, dispatch }: Props) {
   const [showSettings, setShowSettings] = useState(false)
   const [config, setConfig] = useState<CopilotConfig>(() => loadConfig())
   const [serverKey, setServerKey] = useState(false)
+  const [serverSource, setServerSource] = useState<'env' | 'pi' | null>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -87,6 +88,7 @@ export function Copilot({ atlas, state, dispatch }: Props) {
     fetchServerStatus().then((status) => {
       if (!alive) return
       setServerKey(status.serverKeyConfigured)
+      setServerSource(status.source)
     })
     return () => {
       alive = false
@@ -290,7 +292,11 @@ export function Copilot({ atlas, state, dispatch }: Props) {
               </button>
               <span className="hint">
                 当前状态：{modelReady ? '已配置模型服务' : '未配置 → 使用本地规则'}
-                {serverKey ? '（服务端已有凭证）' : ''}
+                {serverKey
+                  ? serverSource === 'pi'
+                    ? '（复用本机 Pi 的模型配置，凭证只在服务端）'
+                    : '（服务端已有凭证）'
+                  : ''}
               </span>
             </div>
           </div>

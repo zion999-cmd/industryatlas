@@ -77,6 +77,8 @@ export interface AskResult {
 export interface ServerStatus {
   serverKeyConfigured: boolean
   serverMode: 'server' | 'user' | null
+  /** 服务端凭证来源：环境变量或本机 Pi 配置 */
+  source: 'env' | 'pi' | null
 }
 
 export async function askModel(
@@ -121,13 +123,14 @@ export async function askModel(
 export async function fetchServerStatus(): Promise<ServerStatus> {
   try {
     const res = await fetch('/api/copilot/status')
-    if (!res.ok) return { serverKeyConfigured: false, serverMode: null }
+    if (!res.ok) return { serverKeyConfigured: false, serverMode: null, source: null }
     const data = (await res.json()) as Partial<ServerStatus>
     return {
       serverKeyConfigured: Boolean(data.serverKeyConfigured),
       serverMode: data.serverMode ?? null,
+      source: data.source ?? null,
     }
   } catch {
-    return { serverKeyConfigured: false, serverMode: null }
+    return { serverKeyConfigured: false, serverMode: null, source: null }
   }
 }

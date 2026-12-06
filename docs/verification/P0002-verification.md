@@ -144,4 +144,13 @@ npm run build        → ✓
 
 ## 5. 真实模型状态
 
-**未验证**（仍无凭证）。Copilot 结论来自 Mock 与本地检索。
+2026-12-06 增加「复用本机 Pi provider」后，完成一次**真实模型端到端验证**：
+
+- 配置来源：`~/.pi/agent`（provider `deepseek`，模型 `deepseek-flash`，baseUrl `https://api.deepseek.com`），只读解析；
+- 验证方式：dev server → `/api/copilot`（server 模式）→ 真实模型 → `{reply, ops}` → 客户端校验 → 地图联动；
+- 结果：回答引用了 `case-99-funnel` / `case-99-direct` / `prompt-template-pack` 等知识库内容，
+  区分了「演示假设」与「未知」，并成功执行「切到商业模式视角、定位、高亮、展开邻居」；
+- 截图：`docs/screenshots/19-copilot-real.png`；
+- 凭证未出现在前端、构建产物、Git、日志或状态接口中（状态接口只返回 `source: "pi"`）。
+
+注意：这是**本机环境**的一次验证，不代表所有部署环境的模型质量或可用性。
