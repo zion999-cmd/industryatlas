@@ -184,14 +184,26 @@ npm run build        → ✓
 
 ## 8. 新克隆验证
 
-在全新目录 clone `feat/p0004-level-exploration`（`95fc66b`）后执行：
+在全新目录 clone `feat/p0004-level-exploration` 的稳定性收口提交 `c1160ca` 后执行：
 
 ```
 npm ci                → ok
 npx tsc --noEmit      → 0 error
-npx vitest run        → 130 passed
-npx playwright test   → 52 passed
+npx vitest run        → 164 passed
+npx playwright test   → 65 passed
+npm run validate      → 0 error
 npm run build         → ✓
 ```
 
 两份知识底稿 SHA-256 与仓库内记录一致（见文首）。
+
+## 9. 真实模型验证状态
+
+安全整改后在开发服务（loopback + 同源 Origin）执行了一次真实 Pi provider 冒烟：
+
+```
+POST /api/copilot → mode=server, model=deepseek-flash, content="OK"
+```
+
+证明 Host/Origin 校验不会阻断正常本机调用，且服务端 Key 未出现在响应中。
+本轮未重新进行完整的中英文多轮联动评测，不以该单次结果代表全环境验收。
