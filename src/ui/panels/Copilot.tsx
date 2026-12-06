@@ -1,0 +1,344 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { AtlasIndex } from '../../core/atlas'
+import { entityName } from '../../core/atlas'
+import { opsToActions, parseCopilotReply, validateOp, type CopilotOp } from '../../core/copilot'
+import { localCopilot } from '../../core/copilot-local'
+import type { AtlasAction, AtlasState } from '../../core/state'
+import { askModel, fetchServerStatus, loadConfig, saveConfig, type CopilotConfig } from '../lib/copilotClient'
+
+interface Props {
+  atlas: AtlasIndex
+  state: AtlasState
+  dispatch: (action: AtlasAction) => void
+}
+
+interface ChatMessage {
+  id: string
+  role: 'user' | 'assistant' | 'system'
+  content: string
+  engine?: 'model' | 'local-rules'
+  applied?: string[]
+  rejected?: string[]
+  pending?: boolean
+  error?: boolean
+}
+
+const SUGGESTIONS = [
+  '一部短剧如何诞生？',
+  '观众充的 100 元去哪了？',
+  '免费观众为什么值钱？',
+  '9.9 元工具包怎么赚钱？',
+]
+
+function renderInline(text: string) {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g)
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return <strong key={i}>{part.slice(2, -2)}</strong>
+    }
+    return <span key={i}>{part}</span>
+  })
+}
+
+function MessageBody({ content }: { content: string }) {
+  const lines = content.split('\n')
+  return (
+    <>
+      {lines.map((line, i) => {
+        if (!line.trim()) return <div key={i} style={{ height: 6 }} />
+        if (line.startsWith('- ')) {
+          return (
+            <div key={i} style={{ paddingLeft: 10 }}>
+              · {renderInline(line.slice(2))}
+            </div>
+          )
+        }
+        if (line.startsWith('> ')) {
+          return (
+            <div key={i} style={{ color: '#7f92a8', fontSize: 10.5, marginTop: 4 }}>
+              {renderInline(line.slice(2))}
+            </div>
+          )
+        }
+        return <div key={i}>{renderInline(line)}</div>
+      })}
+    </>
+  )
+}
+
+export function Copilot({ atlas, state, dispatch }: Props) {
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    {
+      id: 'welcome',
+      role: 'system',
+      content:
+        '我可以解释产业概念、追踪资金流、定位节点，并直接把你带到地图上的位置。没有配置模型时，我会用本地知识规则回答（明确标注），地图功能不受影响。',
+    },
+  ])
+  const [input, setInput] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [showSettings, setShowSettings] = useState(false)
+  const [config, setConfig] = useState<CopilotConfig>(() => loadConfig())
+  const [serverKey, setServerKey] = useState(false)
+  const scrollRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    let alive = true
+    fetchServerStatus().then((status) => {
+      if (!alive) return
+      setServerKey(status.serverKeyConfigured)
+      setConfig((prev) => ({
+        baseUrl: prev.baseUrl || status.baseUrl || '',
+        model: prev.model || status.model || '',
+        apiKey: prev.apiKey,
+      }))
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
+  }, [messages])
+
+  const modelReady = useMemo(
+    () => Boolean(config.baseUrl && config.model && (config.apiKey || serverKey)),
+    [config, serverKey],
+  )
+
+  const runOps = (ops: unknown[]): { applied: string[]; rejected: string[] } => {
+    const valid: CopilotOp[] = []
+    const rejected: string[] = []
+    for (const raw of ops) {
+      const result = validateOp(atlas, raw)
+      if (result.ok) valid.push(result.op)
+      else rejected.push(result.reason)
+    }
+    if (valid.length > 0) {
+      const { actions, applied } = opsToActions(atlas, valid)
+      actions.forEach((action) => dispatch(action))
+      dispatch({ type: 'notice', message: `Copilot 已联动地图：${applied.join('；')}` })
+      return { applied, rejected }
+    }
+    return { applied: [], rejected }
+  }
+
+  const send = async (rawQuestion: string) => {
+    const question = rawQuestion.trim()
+    if (!question || busy) return
+    setInput('')
+    const userMsg: ChatMessage = { id: `u-${Date.now()}`, role: 'user', content: question }
+    const pendingId = `a-${Date.now()}`
+    setMessages((prev) => [
+      ...prev,
+      userMsg,
+      { id: pendingId, role: 'assistant', content: '正在查知识库与地图…', pending: true },
+    ])
+    setBusy(true)
+
+    const history = messages
+      .filter((m) => m.role !== 'system' && !m.pending)
+      .map((m) => ({ role: m.role as 'user' | 'assistant', content: m.content }))
+
+    try {
+      if (modelReady) {
+        const result = await askModel(atlas, state, question, history, config)
+        if (!result.ok || result.content === undefined) {
+          const local = localCopilot(atlas, state, question)
+          const { applied, rejected } = runOps(local.ops)
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === pendingId
+                ? {
+                    id: pendingId,
+                    role: 'assistant',
+                    content: `${local.reply}\n\n> 模型调用失败：${result.error ?? '未知错误'}。已自动降级为本地规则回答，地图仍可正常使用。`,
+                    engine: 'local-rules',
+                    applied,
+                    rejected,
+                    error: true,
+                  }
+                : m,
+            ),
+          )
+          return
+        }
+
+        const parsed = parseCopilotReply(result.content)
+        const { applied, rejected } = runOps(parsed.ops)
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === pendingId
+              ? {
+                  id: pendingId,
+                  role: 'assistant',
+                  content: parsed.reply || '（模型没有返回文字内容）',
+                  engine: 'model',
+                  applied,
+                  rejected,
+                }
+              : m,
+          ),
+        )
+      } else {
+        const local = localCopilot(atlas, state, question)
+        const { applied, rejected } = runOps(local.ops)
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === pendingId
+              ? { id: pendingId, role: 'assistant', content: local.reply, engine: 'local-rules', applied, rejected }
+              : m,
+          ),
+        )
+      }
+    } catch (error) {
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === pendingId
+            ? {
+                id: pendingId,
+                role: 'assistant',
+                error: true,
+                content: `出错了：${(error as Error).message}。地图功能不受影响，可以继续手动探索。`,
+              }
+            : m,
+        ),
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const updateConfig = (patch: Partial<CopilotConfig>) => {
+    const next = { ...config, ...patch }
+    setConfig(next)
+    saveConfig(next)
+  }
+
+  return (
+    <div className="copilot">
+      <div className="chat-scroll" ref={scrollRef}>
+        {messages.map((m) => (
+          <div key={m.id} className={`msg ${m.role} ${m.pending ? 'pending' : ''} ${m.error ? 'error' : ''}`}>
+            <MessageBody content={m.content} />
+            {m.applied?.length || m.rejected?.length ? (
+              <div className="msg-meta">
+                {m.applied?.map((a) => (
+                  <span className="op-badge" key={a}>
+                    ✓ {a}
+                  </span>
+                ))}
+                {m.rejected?.map((r) => (
+                  <span className="op-badge rejected" key={r}>
+                    ✗ {r}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            {m.engine ? (
+              <div className="msg-meta">
+                {m.engine === 'model' ? '模型回答' : '本地规则回答（未连接模型）'}
+              </div>
+            ) : null}
+          </div>
+        ))}
+
+        {showSettings ? (
+          <div className="settings">
+            <strong style={{ fontSize: 12 }}>模型服务设置</strong>
+            <label>
+              服务地址（OpenAI 兼容）
+              <input
+                placeholder="https://api.openai.com/v1"
+                value={config.baseUrl}
+                onChange={(e) => updateConfig({ baseUrl: e.target.value })}
+                data-testid="copilot-base-url"
+              />
+            </label>
+            <label>
+              模型名称
+              <input
+                placeholder="gpt-4o-mini"
+                value={config.model}
+                onChange={(e) => updateConfig({ model: e.target.value })}
+                data-testid="copilot-model"
+              />
+            </label>
+            <label>
+              API Key（仅存本机浏览器，不进代码与仓库）
+              <input
+                type="password"
+                placeholder={serverKey ? '已在服务端环境变量中配置' : 'sk-...'}
+                value={config.apiKey}
+                onChange={(e) => updateConfig({ apiKey: e.target.value })}
+                data-testid="copilot-api-key"
+              />
+            </label>
+            <div className="row">
+              <span className="hint">
+                请求经由本地最小代理转发（/api/copilot），凭证不会写入构建产物。
+              </span>
+            </div>
+            <div className="row">
+              <button className="chip" onClick={() => setShowSettings(false)}>
+                收起
+              </button>
+              <span className="hint">
+                当前状态：{modelReady ? '已配置模型服务' : '未配置 → 使用本地规则'}
+                {serverKey ? '（服务端已有凭证）' : ''}
+              </span>
+            </div>
+          </div>
+        ) : null}
+
+        {messages.length <= 1 ? (
+          <div className="settings" style={{ background: 'transparent', borderStyle: 'dashed' }}>
+            <span className="hint">可以试着问：</span>
+            <div className="chain-links">
+              {SUGGESTIONS.map((s) => (
+                <button key={s} className="node-link" onClick={() => send(s)}>
+                  {s}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="chat-input">
+        <textarea
+          value={input}
+          placeholder="问点什么，例如：9.9 元工具包怎么实现后端变现？"
+          onChange={(e) => setInput(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault()
+              void send(input)
+            }
+          }}
+          data-testid="copilot-input"
+        />
+        <div className="chat-actions">
+          <button className="send-btn" disabled={busy || !input.trim()} onClick={() => void send(input)} data-testid="copilot-send">
+            {busy ? '思考中…' : '提问'}
+          </button>
+          <button className="link-btn" onClick={() => setShowSettings((v) => !v)} data-testid="copilot-settings">
+            模型设置
+          </button>
+          <span className="engine-note">
+            {modelReady
+              ? '使用已配置模型'
+              : '未配置模型：用本地规则回答，地图照常可用'}
+          </span>
+        </div>
+        {state.selectedId ? (
+          <div className="engine-note" style={{ maxWidth: 'none', textAlign: 'left', marginTop: 4 }}>
+            上下文已带入：{entityName(atlas, state.selectedId)}
+            {state.pathId ? ` · 路径 ${atlas.pathById.get(state.pathId)?.title ?? ''}` : ''}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}

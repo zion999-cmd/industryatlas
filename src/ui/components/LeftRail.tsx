@@ -1,0 +1,142 @@
+import type { AtlasIndex } from '../../core/atlas'
+import { entityName } from '../../core/atlas'
+import type { AtlasAction, AtlasState } from '../../core/state'
+
+interface Props {
+  atlas: AtlasIndex
+  state: AtlasState
+  dispatch: (action: AtlasAction) => void
+  onOpenEconomics: () => void
+}
+
+export function LeftRail({ atlas, state, dispatch, onOpenEconomics }: Props) {
+  const view = atlas.viewById.get(state.viewId)!
+  const levels = [...atlas.domain.meta.levels].sort((a, b) => a.order - b.order)
+
+  const focusLevel = (levelId: string) => {
+    const first = atlas.domain.entities.find((e) => e.levelId === levelId && e.anchor)
+    dispatch({ type: 'switchView', viewId: 'structure' })
+    if (levelId === 'X') {
+      dispatch({ type: 'switchView', viewId: 'risk' })
+      return
+    }
+    const ids = atlas.domain.entities
+      .filter((e) => e.levelId === levelId)
+      .slice(0, 12)
+      .map((e) => e.id)
+    dispatch({ type: 'highlight', nodeIds: ids, label: `${levelId} 这一层的主要节点` })
+    if (first) dispatch({ type: 'select', nodeId: first.id, label: first.name })
+  }
+
+  const legendKinds = view.relationKinds
+    .map((k) => atlas.kindById.get(k))
+    .filter((k): k is NonNullable<typeof k> => Boolean(k))
+    .filter((k) => new Set(view.primaryKinds ?? view.relationKinds).has(k.id))
+
+  return (
+    <aside className="rail">
+      <section className="section current-view">
+        <h2 className="section-title">当前视角</h2>
+        <div className="cv-name">{view.name}</div>
+        <div className="cv-question">{view.question}</div>
+        <div className="cv-hint">{view.hint}</div>
+      </section>
+
+      <section className="section">
+        <h2 className="section-title">认知地图导航</h2>
+        <div className="level-list">
+          {levels.map((level) => {
+            const count = atlas.domain.entities.filter((e) =>
+              level.id === 'X' ? e.levelId === 'X' || !e.levelId : e.levelId === level.id,
+            ).length
+            return (
+              <button
+                key={level.id}
+                className="level-item"
+                onClick={() => focusLevel(level.id)}
+                title={level.summary}
+                data-testid={`level-${level.id}`}
+              >
+                <span className="lv">{level.id}</span>
+                <span className="lv-name">{level.label}</span>
+                <span className="lv-count">{count}</span>
+              </button>
+            )
+          })}
+        </div>
+        <p className="rail-note" style={{ marginTop: 8 }}>
+          点层级会回到产业结构视角，并高亮这一层的主要节点。
+        </p>
+      </section>
+
+      <section className="section">
+        <h2 className="section-title">问题探索路径</h2>
+        <div className="path-list">
+          {atlas.domain.paths.map((path) => (
+            <button
+              key={path.id}
+              className={`path-item ${state.pathId === path.id ? 'active' : ''}`}
+              onClick={() => {
+                if (path.viewId) dispatch({ type: 'switchView', viewId: path.viewId })
+                dispatch({ type: 'showPath', pathId: path.id })
+                const first = path.steps[0]
+                if (first) dispatch({ type: 'select', nodeId: first.nodeId, label: entityName(atlas, first.nodeId) })
+              }}
+              data-testid={`path-${path.id}`}
+            >
+              <span className="p-title">{path.title}</span>
+              <span className="p-promise">{path.promise}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="section">
+        <h2 className="section-title">经济模型</h2>
+        <button className="path-item" onClick={onOpenEconomics} data-testid="rail-economics">
+          <span className="p-title">打开计算器</span>
+          <span className="p-promise">有效镜头成本、9.9 元经济性、前端后端、投流漏斗、全局利润</span>
+        </button>
+      </section>
+
+      <section className="section">
+        <h2 className="section-title">当前视角的连线含义</h2>
+        <div className="legend-list">
+          {legendKinds.map((k) => (
+            <span key={k.id} className="legend-item">
+              <span
+                className="legend-swatch"
+                style={{ background: k.color, opacity: k.dashed ? 0.7 : 1 }}
+              />
+              {k.label}
+            </span>
+          ))}
+        </div>
+        <p className="rail-note" style={{ marginTop: 8 }}>
+          点选节点后，只显示与它直接相关的关系；未选中时线是淡的，避免满屏连线。
+        </p>
+      </section>
+
+      <section className="section">
+        <h2 className="section-title">本视角怎么读</h2>
+        <div className="read-guide">
+          {view.readingGuide.map((line) => (
+            <div key={line} className="read-guide-line">
+              · {line}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="section">
+        <h2 className="section-title">事实性质</h2>
+        <div className="legend-list">
+          <span className="legend-item">可核实事实 / 行业通行做法</span>
+          <span className="legend-item" style={{ color: '#fbbf24' }}>
+            假设 / 案例参数：数字仅用于演示
+          </span>
+        </div>
+      </section>
+    </aside>
+  )
+}

@@ -1,0 +1,75 @@
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
+import shortDramaDomain from './domain'
+import { buildAtlasIndex } from './core/atlas'
+import { atlasReducer, initialState } from './core/state'
+import { validateDomain } from './core/validate'
+import { LeftRail } from './ui/components/LeftRail'
+import { MapCanvas } from './ui/components/MapCanvas'
+import { RightPanel } from './ui/components/RightPanel'
+import { TopBar } from './ui/components/TopBar'
+import { EconomicsDrawer } from './ui/panels/EconomicsDrawer'
+import { PathBar } from './ui/panels/PathBar'
+import './styles/app.css'
+
+export default function App() {
+  const atlas = useMemo(() => buildAtlasIndex(shortDramaDomain), [])
+  const [state, dispatch] = useReducer(atlasReducer, initialState(shortDramaDomain.views[0].id))
+  const [economicsOpen, setEconomicsOpen] = useState(false)
+  const view = atlas.viewById.get(state.viewId) ?? atlas.domain.views[0]
+
+  // 开发态把知识数据错误暴露出来，避免静默腐坏
+  useEffect(() => {
+    if (!import.meta.env.DEV) return
+    const errors = validateDomain(shortDramaDomain, atlas).filter((i) => i.level === 'error')
+    if (errors.length > 0) {
+      // eslint-disable-next-line no-console
+      console.error('[atlas] 知识数据校验失败', errors)
+    }
+  }, [atlas])
+
+  useEffect(() => {
+    if (!state.notice) return
+    const timer = setTimeout(() => dispatch({ type: 'notice', message: null }), 4200)
+    return () => clearTimeout(timer)
+  }, [state.notice])
+
+  const openDossier = useCallback(() => {
+    if (state.tab !== 'dossier') dispatch({ type: 'setTab', tab: 'dossier' })
+  }, [state.tab])
+
+  return (
+    <div className="app-shell">
+      <TopBar
+        atlas={atlas}
+        state={state}
+        dispatch={dispatch}
+        onOpenEconomics={() => setEconomicsOpen(true)}
+        zoomTier={state.zoomTier}
+      />
+
+      <div className="workbench">
+        <LeftRail atlas={atlas} state={state} dispatch={dispatch} onOpenEconomics={() => setEconomicsOpen(true)} />
+
+        <main className="map-wrap">
+          <MapCanvas atlas={atlas} view={view} state={state} dispatch={dispatch} onOpenDossier={openDossier} />
+
+          {state.notice ? (
+            <div
+              className="notice toast"
+              onClick={() => dispatch({ type: 'notice', message: null })}
+              data-testid="map-notice"
+            >
+              {state.notice}
+            </div>
+          ) : null}
+        </main>
+
+        <RightPanel atlas={atlas} state={state} dispatch={dispatch} />
+      </div>
+
+      <PathBar atlas={atlas} state={state} dispatch={dispatch} />
+
+      {economicsOpen ? <EconomicsDrawer atlas={atlas} onClose={() => setEconomicsOpen(false)} /> : null}
+    </div>
+  )
+}
