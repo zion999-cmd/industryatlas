@@ -248,14 +248,23 @@ function MapInner({ atlas, view, state, dispatch, onOpenDossier }: Props) {
     return () => clearTimeout(timer)
   }, [view.id, fitView])
 
+  // 只对「换了焦点」重新取景；语言切换会重建 Domain / AtlasIndex / layout，
+  // 但同一视角、同一焦点不应移动画布，否则用户会丢失空间记忆。
+  const layoutRef = useRef(layout)
+  layoutRef.current = layout
+  const lastFocusKey = useRef<string | null>(null)
   useEffect(() => {
     if (!focusId) return
-    const placed = layout.nodes.find((p) => p.id === focusId)
+    const key = `${view.id}|${focusId}`
+    if (lastFocusKey.current === key) return
+    const current = layoutRef.current
+    const placed = current.nodes.find((p) => p.id === focusId)
     if (!placed) return
-    const inBase = layout.baseIds.includes(focusId)
+    lastFocusKey.current = key
+    const inBase = current.baseIds.includes(focusId)
     const timer = setTimeout(() => {
       if (inBase) {
-        const zoom = layout.nodeIds.length > 30 ? 0.82 : 1
+        const zoom = current.nodeIds.length > 30 ? 0.82 : 1
         setCenter(placed.x + placed.width / 2, placed.y + placed.height / 2, { zoom, duration: 450 })
       } else {
         // 选中节点属于「视角外」时，不把镜头拉到角落，而是让整个视角 + 该节点都可见
@@ -263,7 +272,7 @@ function MapInner({ atlas, view, state, dispatch, onOpenDossier }: Props) {
       }
     }, 80)
     return () => clearTimeout(timer)
-  }, [focusId, layout, setCenter, fitView])
+  }, [focusId, view.id, setCenter, fitView])
 
 
 

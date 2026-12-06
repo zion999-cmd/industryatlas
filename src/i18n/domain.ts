@@ -56,7 +56,15 @@ interface EnBundle {
     outputs: { key: string; label: string; hint: string }[]
     notes: string[]
   }[]
-  models: { id: string; title: string; question: string; params: { label: string }[]; results: { label: string }[]; constraints: string[] }[]
+  models: {
+    id: string
+    title: string
+    question: string
+    formula: string
+    params: { label: string }[]
+    results: { label: string }[]
+    constraints: string[]
+  }[]
 }
 
 const bundle = EN as unknown as EnBundle
@@ -103,30 +111,78 @@ const clusterEn = new Map(bundle.meta.clusters.map((c) => [c.id, c]))
 const typeEn = new Map(bundle.meta.types.map((t) => [t.id, t]))
 const groupEn = new Map(bundle.meta.groups.map((g) => [g.id, g]))
 
-/** 英文值缺失时保留中文（覆盖测试会失败，不会静默通过）。 */
-function mergeProfile(profile: Profile | undefined, en: Record<string, unknown> | undefined): Profile | undefined {
+/** 只允许翻译资源改写这些文本字段；ID、引用与证据等级永不由翻译资源决定。 */
+const TEXT_PROFILE_KEYS = new Set<keyof Profile>([
+  'what',
+  'why',
+  'whoProduces',
+  'whoUses',
+  'whoPays',
+  'inputs',
+  'outputs',
+  'upstream',
+  'downstream',
+  'pricing',
+  'economics',
+  'businessModel',
+  'risks',
+])
+
+const ARRAY_PROFILE_KEYS = new Set<keyof Profile>(['inputs', 'outputs', 'risks'])
+const isTextValue = (key: keyof Profile, value: unknown) =>
+  ARRAY_PROFILE_KEYS.has(key)
+    ? Array.isArray(value) && value.every((item) => typeof item === 'string')
+    : typeof value === 'string'
+
+/**
+ * 英文值缺失时保留中文（覆盖测试会失败，不会静默通过）。
+ * 只合并白名单文本字段；relatedConcepts / cases / marketEvidence 的结构化引用一律保留原值。
+ */
+export function mergeProfile(
+  profile: Profile | undefined,
+  en: Record<string, unknown> | undefined,
+): Profile | undefined {
   if (!profile) return profile
   if (!en) return profile
   const merged: Record<string, unknown> = { ...profile }
   for (const [key, sourceValue] of Object.entries(profile)) {
+    const k = key as keyof Profile
     const translated = en[key]
-    if (key === 'chain' && sourceValue && typeof translated === 'object' && translated) {
-      const chainEn = translated as { stages?: { note?: string }[]; gaps?: string[]; extensions?: string[] }
-      const chain = sourceValue as NonNullable<Profile['chain']>
-      merged.chain = {
-        ...chain,
-        stages: chain.stages.map((stage, i) => ({
-          ...stage,
-          note: chainEn.stages?.[i]?.note ?? stage.note,
-        })),
-        gaps: chainEn.gaps ?? chain.gaps,
-        extensions: chainEn.extensions ?? chain.extensions,
+    if (!TEXT_PROFILE_KEYS.has(k)) {
+      // 经营链路是唯一允许「结构化翻译」的例外，且只改说明文字
+      if (k === 'chain' && sourceValue && typeof translated === 'object' && translated) {
+        const chainEn = translated as { stages?: { note?: string }[]; gaps?: string[]; extensions?: string[] }
+        const chain = sourceValue as NonNullable<Profile['chain']>
+        merged.chain = {
+          ...chain,
+          stages: chain.stages.map((stage, i) => ({
+            ...stage,
+            note: typeof chainEn.stages?.[i]?.note === 'string' ? chainEn.stages[i].note! : stage.note,
+          })),
+          gaps: Array.isArray(chainEn.gaps) && chainEn.gaps.every((g) => typeof g === 'string') ? chainEn.gaps : chain.gaps,
+          extensions:
+            Array.isArray(chainEn.extensions) && chainEn.extensions.every((g) => typeof g === 'string')
+              ? chainEn.extensions
+              : chain.extensions,
+        }
       }
       continue
     }
-    if (translated !== undefined) merged[key] = translated
+    if (translated !== undefined && isTextValue(k, translated)) merged[key] = translated
+  }
+  // 市场证据：只翻译「不能推出什么」，等级/样本/来源保持不变
+  const evidenceText = translatedEvidence(en)
+  if (profile.marketEvidence && evidenceText) {
+    merged.marketEvidence = { ...profile.marketEvidence, cannotConclude: evidenceText }
   }
   return merged as Profile
+}
+
+function translatedEvidence(en: Record<string, unknown>): string | undefined {
+  const evidence = en.marketEvidence
+  if (!evidence || typeof evidence !== 'object') return undefined
+  const cannot = (evidence as { cannotConclude?: unknown }).cannotConclude
+  return typeof cannot === 'string' ? cannot : undefined
 }
 
 function localizeEntity(entity: Entity): Entity {
@@ -253,6 +309,7 @@ function localizeModel(model: EconomicModel): EconomicModel {
     ...model,
     title: en.title || model.title,
     question: en.question || model.question,
+    formula: en.formula || model.formula,
     params: model.params.map((p, i) => ({ ...p, label: en.params?.[i]?.label || p.label, unit: (unit(p.unit) ?? p.unit) })),
     results: model.results.map((r, i) => ({ ...r, label: en.results?.[i]?.label || r.label, unit: (unit(r.unit) ?? r.unit) })),
     constraints: en.constraints?.length ? en.constraints : model.constraints,

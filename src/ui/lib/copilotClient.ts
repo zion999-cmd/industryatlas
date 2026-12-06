@@ -131,6 +131,15 @@ export async function askModel(
         upstream_timeout: '模型服务响应超时',
         missing_credentials: '未配置模型服务凭证：请在 Copilot 设置里填写，或设置服务端环境变量 ATLAS_API_KEY。',
         config_conflict: '服务端凭证只能用于服务端配置的模型地址；如需自定义地址，请同时填写你自己的 API Key。',
+        invalid_config: 'config 必须是对象',
+        invalid_model: '模型名称包含非法字符',
+        user_mode_requires_base_url: '使用自定义凭证时必须同时填写模型服务地址。',
+        user_mode_requires_model: '使用自定义凭证时必须同时填写模型名称。',
+        invalid_base_url: '模型服务地址必须是 http(s) URL，且不能包含账号密码。',
+        server_misconfigured: '服务端模型地址未配置或非法（ATLAS_BASE_URL）。',
+        cross_site_blocked: '拒绝跨站请求。',
+        origin_not_allowed: '请求来源不在白名单内。',
+        origin_invalid: '请求来源非法。',
       }
       const key = data.error ? known[data.error] : undefined
       return {

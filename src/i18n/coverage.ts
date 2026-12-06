@@ -26,7 +26,15 @@ export interface EnBundleLike {
     outputs: { key: string; label: string; hint: string }[]
     notes: string[]
   }[]
-  models: { id: string; title: string; question: string; params: { label: string }[]; results: { label: string }[]; constraints: string[] }[]
+  models: {
+    id: string
+    title: string
+    question: string
+    formula: string
+    params: { label: string }[]
+    results: { label: string }[]
+    constraints: string[]
+  }[]
 }
 
 export interface MissingTranslation {
@@ -56,6 +64,17 @@ export function findMissingTranslations(domain: Domain, bundle: EnBundleLike): M
     }
     for (const field of ['plain', 'pro'] as const) {
       if (!ok(en[field])) add('entity', entity.id, field, 'empty or Chinese')
+    }
+    // 已有英文名称字段：英文界面直接复用它，必须存在且不含中文
+    if (!entity.en || CJK.test(entity.en)) add('entity', entity.id, 'en', 'missing English name')
+    if (entity.tags?.length) {
+      if (!Array.isArray(en.tags) || en.tags.length !== entity.tags.length) {
+        add('entity', entity.id, 'tags', 'tag count mismatch')
+      } else {
+        en.tags.forEach((tag, i) => {
+          if (!ok(tag)) add('entity', entity.id, `tags[${i}]`, 'empty or Chinese')
+        })
+      }
     }
     if (entity.source && !ok(en.source)) add('entity', entity.id, 'source', 'empty or Chinese')
     const zhProfile = (entity.profile ?? {}) as Record<string, unknown>
@@ -125,7 +144,11 @@ export function findMissingTranslations(domain: Domain, bundle: EnBundleLike): M
   const types = byId(bundle.meta.types)
   for (const type of domain.meta.entityTypes) {
     if (!ok(types.get(type.id)?.label)) add('type', type.id, 'label', 'missing or Chinese')
+    // 角标是符号而非文字：必须存在，且不同实体类型不能共用一个角标
+    if (!type.glyph || !type.glyph.trim()) add('type', type.id, 'glyph', 'missing glyph')
   }
+  const glyphs = domain.meta.entityTypes.map((type) => type.glyph).filter(Boolean)
+  if (new Set(glyphs).size !== glyphs.length) add('type', '*', 'glyph', 'duplicate glyph')
   const groups = byId(bundle.meta.groups)
   for (const group of domain.meta.relationGroups) {
     const en = groups.get(group.id)
@@ -269,6 +292,17 @@ export function findMissingTranslations(domain: Domain, bundle: EnBundleLike): M
     }
     if (!ok(en.title)) add('economicModel', model.id, 'title', 'empty or Chinese')
     if (!ok(en.question)) add('economicModel', model.id, 'question', 'empty or Chinese')
+    if (!ok(en.formula)) add('economicModel', model.id, 'formula', 'empty or Chinese')
+    // 公式只翻译自然语言变量名；运算符与数值必须一一对应
+    const operators = (value: string) =>
+      (value.match(/[−+×÷=()（）]/g) ?? []).join('').replace(/（/g, '(').replace(/）/g, ')')
+    if (operators(en.formula) !== operators(model.formula)) {
+      add('economicModel', model.id, 'formula', 'operator structure changed')
+    }
+    const numbers = (value: string) => (value.match(/\d+/g) ?? []).join(',')
+    if (numbers(en.formula) !== numbers(model.formula)) {
+      add('economicModel', model.id, 'formula', 'numeric constants changed')
+    }
     if (en.params.length !== model.params.length) add('economicModel', model.id, 'params', 'length mismatch')
     model.params.forEach((_, i) => {
       if (!ok(en.params?.[i]?.label)) add('economicModel', model.id, `params[${i}].label`, 'empty or Chinese')

@@ -148,3 +148,52 @@ test.describe('中英双语', () => {
     await expect(page.locator('[data-node-id="workflow-vendor"]')).toBeVisible()
   })
 })
+
+test.describe('P0003 收口', () => {
+  test('切换语言不移动画布 viewport', async ({ page }) => {
+    await page.goto('/')
+    await page.locator('[data-node-id="video-gen"]').click()
+    // 等聚焦动画结束
+    await page.waitForTimeout(900)
+    const before = await page.locator('.react-flow__viewport').getAttribute('style')
+    const selectedBefore = await page.locator('[data-node-id="video-gen"]').getAttribute('class')
+
+    await page.getByTestId('locale-en').click()
+    await page.waitForTimeout(500)
+    const after = await page.locator('.react-flow__viewport').getAttribute('style')
+    const selectedAfter = await page.locator('[data-node-id="video-gen"]').getAttribute('class')
+
+    expect(after).toBe(before)
+    expect(selectedAfter).toContain('selected')
+    expect(selectedBefore).toContain('selected')
+  })
+
+  test('英文会话中切换视角提示为英文', async ({ page }) => {
+    await page.goto('/')
+    await page.locator('[data-node-id="video-gen"]').click()
+    await page.getByTestId('locale-en').click()
+    await page.getByTestId('view-money').click()
+    const notice = page.getByTestId('map-notice')
+    await expect(notice).toContainText('Kept the current object')
+    await expect(notice).not.toContainText('已保留')
+  })
+
+  test('英文经济计算器：标签、单位与金额为英文，数值不变', async ({ page }) => {
+    await page.goto('/')
+    await page.getByTestId('locale-en').click()
+    await page.getByTestId('open-economics').click()
+    const drawer = page.getByTestId('economics-drawer')
+    await expect(drawer).toContainText('Economic model')
+    await expect(drawer).not.toContainText('元/')
+    await expect(drawer).not.toContainText('关闭')
+    // 基线数值与中文一致（¥ 保留）
+    await expect(drawer).toContainText('¥8')
+    await expect(drawer).toContainText('CNY/clip')
+
+    await page.getByTestId('close-economics').click()
+    await page.getByTestId('locale-zh').click()
+    await page.getByTestId('open-economics').click()
+    await expect(page.getByTestId('economics-drawer')).toContainText('元/条')
+    await expect(page.getByTestId('economics-drawer')).toContainText('¥8')
+  })
+})

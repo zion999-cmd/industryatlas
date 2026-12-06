@@ -68,7 +68,7 @@ function CalculatorCard({ calc }: { calc: CalculatorDef }) {
                 {out.label}
                 {out.unit ? ` · ${out.unit}` : ''}
               </div>
-              <div className="co-value">{formatValue(value, out.format)}</div>
+              <div className="co-value">{formatValue(value, out.format, locale)}</div>
             </div>
           )
         })}

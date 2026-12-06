@@ -214,5 +214,20 @@
  "{label}数值": "{label} value",
  "所有数字都是可替换的假设参数，用于演示量级关系；没有任何行业统计或市场评分。": "All numbers are replaceable assumption parameters, used only to demonstrate magnitude relationships; no industry statistics or market ratings are included.",
  "中文": "中文",
- "Industry Atlas · 产业认知地图": "Industry Atlas · 产业认知地图"
+ "Industry Atlas · 产业认知地图": "Industry Atlas · 产业认知地图",
+ "无法通过增加销量实现": "Cannot be reached by selling more units",
+ "不可实现（分母为 0）": "Not achievable (denominator is 0)",
+ "超过 100%，不可实现": "over 100%, not achievable",
+ "已保留当前探索对象，只切换了观察视角。": "Kept the current object; only the observation view changed.",
+ "config 必须是对象": "config must be an object",
+ "config 字段必须是字符串": "config fields must be strings",
+ "模型名称包含非法字符": "Model name contains invalid characters",
+ "模型服务地址必须是 http(s) URL，且不能包含账号密码。": "The model endpoint must be an http(s) URL without embedded credentials.",
+ "拒绝跨站请求。": "Cross-site request rejected.",
+ "请求来源不在白名单内。": "Request origin is not allowlisted.",
+ "请求来源非法。": "Invalid request origin.",
+ "{name} 的关联节点": "Node related to {name}",
+ "使用自定义凭证时必须同时填写模型服务地址。": "A model endpoint is required when using your own credentials.",
+ "使用自定义凭证时必须同时填写模型名称。": "A model name is required when using your own credentials.",
+ "服务端模型地址未配置或非法（ATLAS_BASE_URL）。": "The server model endpoint is missing or invalid (ATLAS_BASE_URL)."
 }

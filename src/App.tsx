@@ -11,11 +11,13 @@ import { TopBar } from './ui/components/TopBar'
 import { EconomicsDrawer } from './ui/panels/EconomicsDrawer'
 import { ContrastsDrawer } from './ui/panels/ContrastsDrawer'
 import { useLocale } from './i18n/locale'
+import { useTr } from './i18n/ui'
 import { PathBar } from './ui/panels/PathBar'
 import './styles/app.css'
 
 export default function App() {
   const [locale] = useLocale()
+  const t = useTr()
   const domain = useMemo(() => localizeDomain(shortDramaDomain, locale), [locale])
   const atlas = useMemo(() => buildAtlasIndex(domain), [domain])
   const [state, dispatch] = useReducer(atlasReducer, initialState(shortDramaDomain.views[0].id))
@@ -77,7 +79,7 @@ export default function App() {
               onClick={() => dispatch({ type: 'notice', message: null })}
               data-testid="map-notice"
             >
-              {state.notice}
+              {t(state.notice)}
             </div>
           ) : null}
         </main>

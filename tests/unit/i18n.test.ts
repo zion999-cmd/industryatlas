@@ -61,7 +61,12 @@ describe('英文覆盖完整性', () => {
     for (const model of domain.economicModels) {
       const enModel = enDomain.economicModels.find((m) => m.id === model.id)!
       expect(enModel.results.map((r) => r.value)).toEqual(model.results.map((r) => r.value))
-      expect(enModel.formula).toBe(model.formula)
+      // 公式只本地化自然语言变量名；运算符、括号与数值必须一致（数学语义不变）
+      const ops = (value: string) =>
+        (value.match(/[−+×÷=()（）]/g) ?? []).join('').replace(/（/g, '(').replace(/）/g, ')')
+      expect(ops(enModel.formula)).toBe(ops(model.formula))
+      expect(enModel.formula.match(/\d+/g) ?? []).toEqual(model.formula.match(/\d+/g) ?? [])
+      expect(enModel.formula).not.toMatch(/[\u4e00-\u9fa5]/)
     }
   })
 

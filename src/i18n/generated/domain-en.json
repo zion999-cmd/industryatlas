@@ -16517,7 +16517,8 @@
    "constraints": [
     "When customer acquisition cost rises to CNY 80, unit contribution is −CNY 1; scaling cannot cover fixed investment",
     "Parameters are entirely fictional and are not real merchant data"
-   ]
+   ],
+   "formula": "Unit contribution = Price − Channel − Acquisition − Support; break-even = Fixed investment ÷ Unit contribution"
   },
   {
    "id": "H02",
@@ -16560,7 +16561,8 @@
    "constraints": [
     "When after-sales increases from 30 to 45 minutes, unit contribution turns to −9 CNY",
     "Automated installation and error diagnosis can reduce costs, but the additional development investment must be included"
-   ]
+   ],
+   "formula": "After-sales cost = Minutes ÷ 60 × Hourly rate; unit contribution = Price − Channel − Acquisition − After-sales"
   },
   {
    "id": "H03",
@@ -16607,7 +16609,8 @@
     "Ignore taxes and channel fees; service costs may still be incurred after refunds",
     "Live courses also need to account for teacher time and class capacity",
     "The difference is not net profit"
-   ]
+   ],
+   "formula": "Retained tuition = (Orders − Refunds) × Price; operating delta = Retained tuition − Acquisition − Support − Fixed investment"
   },
   {
    "id": "H04",
@@ -16638,7 +16641,8 @@
    "constraints": [
     "Customer acquisition and platform fixed costs are not yet included",
     "Unconsumed balances are treated on a performance-obligation basis and cannot be counted as both membership revenue and credit revenue"
-   ]
+   ],
+   "formula": "Contribution per customer = Membership fee − Membership benefit cost + Extra credit revenue − Upstream credit cost"
   },
   {
    "id": "H05",
@@ -16682,7 +16686,8 @@
     "Contribution profit is before deducting fixed investment; operating difference = contribution profit − fixed investment for the period. The two must not be conflated with net profit",
     "Assumes capacity and prices remain unchanged; average utilization cannot capture peak-hour queues or insufficient demand",
     "Not an industry-wide average utilization rate"
-   ]
+   ],
+   "formula": "Contribution profit = Hours sold × (Price − Variable cost); operating delta = Contribution profit − Fixed investment; break-even hours = Fixed investment ÷ Unit contribution"
   },
   {
    "id": "H06",
@@ -16728,7 +16733,8 @@
    "constraints": [
     "Shared source materials are processed only once and should not be counted repeatedly for each language",
     "The margin excludes tax, administrative, and selling costs; it is not net profit"
-   ]
+   ],
+   "formula": "Language minutes = Runtime × Number of languages; project delta = Revenue − Variable cost − Other costs (− Rework)"
   },
   {
    "id": "H07",
@@ -16763,7 +16769,8 @@
     "Both still need to deduct shared R&D, fixed management, and channel costs",
     "You cannot choose a path by comparing just two numbers: demand, capacity, payment terms, risk, and asset reuse all differ",
     "The example does not recommend either direction"
-   ]
+   ],
+   "formula": "Tool contribution = Copies × Contribution per copy; project contribution = Projects × (Revenue − Variable cost)"
   }
  ]
 }

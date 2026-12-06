@@ -14,72 +14,180 @@ export interface ScoredEntity {
 
 const STOP_BIGRAMS = new Set(['什么', '怎么', '如何', '哪些', '这个', '那个', '他们', '我们', '可以', '一个', '是不', '不是'])
 
-function tokenize(question: string): { latin: string[]; bigrams: string[] } {
-  const latin = (question.toLowerCase().match(/[a-z0-9][a-z0-9-]{1,}/g) ?? []).filter((t) => t.length > 1)
+/** 英文检索停用词：避免 "how / does / the" 之类常见词命中大量正文。 */
+const EN_STOPWORDS = new Set(
+  `a an the is are was were be been being do does did done how what why which who whom whose when where
+   to of in on for with and or but if then than that this these those it its as at by from into about over
+   under between can could should would will may might must not no yes i you we they he she them us our
+   your their there here also very more most much many some any all each other such only just so make
+   makes making made get gets got use uses used one two`
+    .split(/\s+/)
+    .filter(Boolean),
+)
+
+interface Tokens {
+  /** 有意义的小写英文单词 */
+  latin: string[]
+  /** 相邻两词组成的短语（已排除停用词） */
+  phrases: string[]
+  bigrams: string[]
+}
+
+function tokenize(question: string): Tokens {
+  const raw = (question.toLowerCase().match(/[a-z0-9][a-z0-9-]*/g) ?? []).filter((t) => t.length > 1)
+  const numbers = question.toLowerCase().match(/\d+(?:\.\d+)?/g) ?? []
+  const latin = [...new Set([...raw.filter((t) => !EN_STOPWORDS.has(t) && t.length > 2), ...numbers])]
+  const phrases: string[] = []
+  for (const token of latin) {
+    const parts = token.split('-').filter((part) => part.length > 2 && !EN_STOPWORDS.has(part))
+    if (parts.length > 1) {
+      latin.push(...parts)
+      phrases.push(parts.join(' '))
+    }
+  }
+  // 按问题原文顺序生成 2 词短语（跳过停用词），用于「video generation」这类专名
+  const ordered = raw.filter((t) => !EN_STOPWORDS.has(t))
+  for (let i = 0; i < ordered.length - 1; i += 1) {
+    phrases.push(`${ordered[i]} ${ordered[i + 1]}`)
+  }
   const han = question.replace(/[^\u4e00-\u9fa5]/g, '')
   const bigrams: string[] = []
   for (let i = 0; i < han.length - 1; i += 1) {
     const gram = han.slice(i, i + 2)
     if (!STOP_BIGRAMS.has(gram)) bigrams.push(gram)
   }
-  return { latin, bigrams }
+  return { latin: [...new Set(latin)], phrases: [...new Set(phrases)], bigrams }
+}
+
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** 完整单词/短语匹配（英文按词边界，避免 "art" 命中 "party"）。 */
+function hasWord(haystack: string, needle: string): boolean {
+  if (!needle) return false
+  return new RegExp(`(^|[^a-z0-9])${escapeRegExp(needle)}([^a-z0-9]|$)`, 'i').test(haystack)
+}
+
+/** 英文检索允许简单复数匹配（viewer ↔ viewers），不做完整词形还原。 */
+function hasTerm(haystack: string, term: string): boolean {
+  if (hasWord(haystack, term)) return true
+  if (/^[a-z]{4,}$/.test(term)) {
+    if (term.endsWith('s') && hasWord(haystack, term.slice(0, -1))) return true
+    if (!term.endsWith('s') && hasWord(haystack, `${term}s`)) return true
+  }
+  return false
 }
 
 /**
  * 轻量本地检索：只用现有结构化知识，不做向量库、不调用外部服务。
- * 命中来源：名称 > 英文名 > 标签 > 通俗/专业解释中的中文二元组。
+ * 命中来源：名称/英文名（短语 > 完整词 > 部分词）> 标签 > 正文 > 关系说明 > 中文二元组。
  */
 export function retrieveEntities(
   atlas: AtlasIndex,
   question: string,
   seedIds: string[] = [],
   limit = 8,
+  locale: Locale = 'zh-CN',
 ): ScoredEntity[] {
-  const { latin, bigrams } = tokenize(question)
+  const { latin, phrases, bigrams } = tokenize(question)
   const lowerQuestion = question.toLowerCase()
   const scored: ScoredEntity[] = []
+  const en = locale === 'en'
 
   for (const entity of atlas.domain.entities) {
     let score = 0
     const hits: string[] = []
     const name = entity.name
-    const en = entity.en.toLowerCase()
+    const lowerName = name.toLowerCase()
+    const plain = entity.plain.toLowerCase()
+    const pro = entity.pro.toLowerCase()
 
-    if (name.length >= 2 && lowerQuestion.includes(name.toLowerCase())) {
+    // 中文整名命中（保留原有行为）
+    if (!en && name.length >= 2 && lowerQuestion.includes(lowerName)) {
       score += 12
       hits.push('名称命中')
     }
-    const lowerName = name.toLowerCase()
+    // 英文整名短语命中：名称本身就出现在问题里
+    if (en && lowerName.length > 2 && hasWord(lowerQuestion, lowerName)) {
+      score += 14
+      hits.push('name phrase')
+    }
+
+    let nameTokens = 0
+    let bodyTokens = 0
     for (const token of latin) {
-      if (en.includes(token) || lowerName.includes(token)) {
+      if (hasTerm(lowerName, token)) {
         score += 6
-        hits.push(`英文命中:${token}`)
-      } else if (entity.plain.toLowerCase().includes(token) || entity.pro.toLowerCase().includes(token)) {
+        nameTokens += 1
+        hits.push(en ? `name:${token}` : `英文命中:${token}`)
+      } else if (token.length >= 4 && lowerName.includes(token)) {
+        // 合理的前缀/复合词匹配，但权重低于完整单词
         score += 2
-        hits.push(`英文正文:${token}`)
+        nameTokens += 1
+        hits.push(en ? `name-part:${token}` : `英文部分:${token}`)
+      } else if (hasTerm(plain, token)) {
+        score += 2.5
+        bodyTokens += 1
+        hits.push(en ? `definition:${token}` : `英文正文:${token}`)
+      } else if (hasTerm(pro, token)) {
+        score += 2
+        bodyTokens += 1
+        hits.push(en ? `detail:${token}` : `英文正文:${token}`)
+      } else if (token.length >= 5 && (plain.includes(token) || pro.includes(token))) {
+        score += 0.8
+        bodyTokens += 1
+        hits.push(en ? `definition-part:${token}` : `英文部分正文:${token}`)
       }
     }
-    if (entity.tags?.some((tag) => lowerQuestion.includes(tag.toLowerCase()))) {
-      score += 4
-      hits.push('标签命中')
+    if (nameTokens > 2) score -= (nameTokens - 2) * 1 // 多词名称不因词多而压过整名命中
+    if (bodyTokens > 3) score -= (bodyTokens - 3) * 0.4
+
+    for (const phrase of phrases) {
+      if (phrase.length < 6) continue
+      if (hasWord(lowerName, phrase)) {
+        score += 6
+        hits.push(en ? `name phrase:${phrase}` : `名称短语:${phrase}`)
+      } else if (hasWord(plain, phrase) || hasWord(pro, phrase)) {
+        score += 2.5
+        hits.push(en ? `text phrase:${phrase}` : `正文短语:${phrase}`)
+      }
     }
+
+    if (entity.tags?.some((tag) => hasWord(lowerQuestion, tag.toLowerCase()))) {
+      score += 4
+      hits.push(en ? 'tag match' : '标签命中')
+    }
+
+    if (en && latin.length > 0) {
+      const relations = [...(atlas.outgoing.get(entity.id) ?? []), ...(atlas.incoming.get(entity.id) ?? [])]
+      let relationHits = 0
+      for (const relation of relations) {
+        const text = `${relation.plain} ${relation.scene ?? ''}`.toLowerCase()
+        if (latin.some((token) => hasTerm(text, token))) {
+          relationHits += 1
+          if (relationHits <= 2) hits.push(`relation:${relation.kind}`)
+          else break
+        }
+      }
+      if (relationHits > 0) score += Math.min(relationHits * 1.2, 3.6)
+    }
+
     let nameHits = 0
-    let bodyHits = 0
+    let hanBodyHits = 0
     for (const gram of bigrams) {
       if (name.includes(gram)) nameHits += 1
-      else if (entity.plain.includes(gram) || entity.pro.includes(gram)) bodyHits += 1
+      else if (entity.plain.includes(gram) || entity.pro.includes(gram)) hanBodyHits += 1
     }
     if (nameHits > 0) {
       score += Math.min(nameHits * 3, 9)
       hits.push(`名称词元×${nameHits}`)
     }
-    if (bodyHits > 0) {
-      score += Math.min(bodyHits * 0.6, 3)
-      hits.push(`解释词元×${bodyHits}`)
+    if (hanBodyHits > 0) {
+      score += Math.min(hanBodyHits * 0.6, 3)
+      hits.push(`解释词元×${hanBodyHits}`)
     }
     if (seedIds.includes(entity.id)) {
       score += 20
-      hits.push('当前上下文')
+      hits.push(en ? 'current context' : '当前上下文')
     }
     if (score >= 2.5) scored.push({ entity, score, hits })
   }
@@ -233,7 +341,7 @@ export function buildKnowledgeBrief(
     state.pathId ? atlas.pathById.get(state.pathId)?.steps[state.pathStepIndex]?.nodeId : null,
   ].filter((id): id is string => Boolean(id))
 
-  const primary = retrieveEntities(atlas, question, seeds, maxEntities)
+  const primary = retrieveEntities(atlas, question, seeds, maxEntities, locale)
   const chosen: Entity[] = []
   const reasons: Record<string, string[]> = {}
   const add = (entity: Entity | undefined, reason: string[]) => {
@@ -248,7 +356,7 @@ export function buildKnowledgeBrief(
   for (const hit of primary.slice(0, 4)) {
     for (const neighborId of atlas.neighbors.get(hit.entity.id) ?? []) {
       if (chosen.length >= maxEntities + 4) break
-      add(atlas.entityById.get(neighborId), [`${hit.entity.name} 的关联节点`])
+      add(atlas.entityById.get(neighborId), [tr('{name} 的关联节点', { name: hit.entity.name })])
     }
   }
 
