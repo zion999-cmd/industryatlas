@@ -80,4 +80,14 @@ npm run build        → ✓
 
 ## 6. 新克隆验证
 
-（见交付报告：在全新目录 clone `feat/p0004-level-exploration` 后执行 `npm ci`、`tsc`、`vitest`、`playwright`、`build`。）
+在全新目录 clone `feat/p0004-level-exploration`（`95fc66b`）后执行：
+
+```
+npm ci                → ok
+npx tsc --noEmit      → 0 error
+npx vitest run        → 130 passed
+npx playwright test   → 52 passed
+npm run build         → ✓
+```
+
+两份知识底稿 SHA-256 与仓库内记录一致（见文首）。
