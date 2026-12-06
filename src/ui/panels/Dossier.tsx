@@ -191,7 +191,13 @@ function EntityDossier({
                   {entry.note ? <div className="product-note">{entry.note}</div> : null}
                   {samples.length > 0 ? (
                     <div className="product-samples">
-                      <div className="product-sub">市场观察样本（只证明存在，不证明效果或盈利）</div>
+                      <div className="product-sub">
+                        {entry.evidenceScope === 'technology'
+                          ? '上游技术证据（证明可被封装的技术基础存在，不证明任何商家已采用、已获许可或已盈利）'
+                          : entry.evidenceScope === 'business'
+                            ? '经营行为证据（媒体报道的经营行为，未独立核实其收入与利润）'
+                            : '市场存在证据（同类商品/服务在公开渠道被观察到，不证明该商家效果、销量或利润）'}
+                      </div>
                       {samples.map((sample) => (
                         <div className="product-sample" key={sample.id}>
                           <span className="tag">{sample.id}</span>
@@ -223,9 +229,14 @@ function EntityDossier({
                     </div>
                   ) : null}
                   <div className="product-cannot">
-                    不能推出：{entry.grade === 'S' || entry.grade === 'R'
-                      ? '页面存在或媒体报道不代表效果、销量、实际利润或已履行许可。'
-                      : '这是机制性描述，不代表真实商家已实施或已盈利。'}
+                    不能推出：
+                    {entry.evidenceScope === 'technology'
+                      ? '技术可获取不等于某商家使用了它；也不证明许可义务已履行或存在真实收入。'
+                      : entry.evidenceScope === 'business'
+                        ? '报道中的经营行为不等于已核实收入、利润或可持续性，也不代表所有从业者。'
+                        : entry.evidenceScope === 'market'
+                          ? '同类商品存在或页面标价不代表效果、销量、实际成交价或商家利润。'
+                          : '这是机制性描述，不代表真实商家已实施或已盈利。'}
                   </div>
                 </div>
               )

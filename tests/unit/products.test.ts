@@ -56,6 +56,44 @@ describe('商品目录（P01–P64）', () => {
     for (const source of domain.sources) expect(source.url).toMatch(/^https?:\/\//)
   })
 
+  it('证据范围区分上游技术 / 市场存在 / 经营行为', () => {
+    const entry = (id: string) => domain.productCatalog.find((c) => c.id === id)!
+    expect(entry('P15').evidenceScope).toBe('technology')
+    expect(entry('P47').evidenceScope).toBe('business')
+    expect(entry('P21').evidenceScope).toBe('market')
+    // 有样本的商品必须写明证据范围；没有样本的机制性商品可以不填
+    for (const item of domain.productCatalog) {
+      if ((item.sampleIds ?? []).length > 0) {
+        expect(item.evidenceScope, item.id).toMatch(/^(technology|market|business)$/)
+      }
+    }
+  })
+
+  it('商品依赖区分必要依赖、可选实现与风险约束', () => {
+    const has = (from: string, to: string, kind: string) =>
+      domain.relations.some((r) => r.from === from && r.to === to && r.kind === kind)
+
+    // 开源 GUI 封装不把 ComfyUI 当必要依赖，而是可选实现
+    expect(has('p15-oss-gui-repack', 'comfyui', 'depends_on')).toBe(false)
+    expect(has('comfyui', 'p15-oss-gui-repack', 'enables')).toBe(true)
+    // 自动化模板不必然依赖 n8n
+    expect(has('automation-template', 'n8n', 'depends_on')).toBe(false)
+    expect(has('n8n', 'automation-template', 'enables')).toBe(true)
+    // 垂直单工序软件不必然依赖 LLM
+    expect(has('p21-single-step-tool', 'llm', 'depends_on')).toBe(false)
+    expect(has('llm', 'p21-single-step-tool', 'enables')).toBe(true)
+    // 软件许可风险是约束，不是白标软件的技术依赖
+    expect(has('p23-white-label-offering', 'software-license-risk', 'depends_on')).toBe(false)
+    expect(has('software-license-risk', 'p23-white-label-offering', 'governs')).toBe(true)
+    // 工作站整机供应与芯片供应分开：芯片厂商不直接“生产”工作站
+    expect(has('chip-maker', 'p26-ai-workstation', 'produces')).toBe(false)
+    expect(has('accel-hardware', 'p26-ai-workstation', 'supplies')).toBe(true)
+    expect(has('chip-maker', 'accel-hardware', 'produces')).toBe(true)
+    // 真正的必要依赖仍然保留
+    expect(has('p29-model-api', 'inference', 'depends_on')).toBe(true)
+    expect(has('workflow-file', 'comfyui', 'depends_on')).toBe(true)
+  })
+
   it('每个商品实体都写明实际交易标的与来源状态', () => {
     const productEntities = domain.entities.filter((e) => e.type === 'product')
     expect(productEntities.length).toBeGreaterThan(30)
@@ -130,6 +168,14 @@ describe('H01–H07 演示模型与底稿数字一致', () => {
     expect(h01.results[1].value).toBe(200)
     expect(economicModels[2].results.find((r) => r.label === '简化经营差额')?.value).toBe(4310)
     expect(economicModels[4].results.find((r) => r.label === '打平利用率')?.value).toBeCloseTo(55.56, 2)
+    // H05 明确区分贡献利润与扣固定投入后的经营差额
+    expect(economicModels[4].formula).toContain('贡献利润')
+    expect(economicModels[4].formula).toContain('经营差额 = 贡献利润 − 固定投入')
+    expect(economicModels[4].results.map((r) => r.label)).toContain('经营差额（扣固定投入后）')
+    // H06 通俗解释使用“返工前项目差额”，不是毛利
+    const h06 = domain.entities.find((e) => e.id === 'case-h06-localization')!
+    expect(h06.plain).toContain('返工前差额')
+    expect(h06.plain).not.toContain('毛利')
     expect(economicModels[6].results.map((r) => r.value)).toEqual([6000, 8000])
   })
 })

@@ -336,6 +336,8 @@ export interface ProductCatalogEntry {
   sourceIds?: string[]
   /** 实际交易标的（与实体档案互补，避免所有商品套同一模板） */
   offering: string
+  /** 证据范围：technology=上游技术存在；market=同类商品/服务存在；business=经营行为被报道 */
+  evidenceScope?: 'technology' | 'market' | 'business'
   note?: string
 }
 

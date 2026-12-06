@@ -217,15 +217,19 @@ export const economicModels: EconomicModel[] = [
       { label: '小时变动成本', value: h05.variableCost, unit: '元/小时' },
       { label: '期间固定投入', value: h05.fixed, unit: '元' },
     ],
-    formula: '贡献 =（可租小时 × 利用率）×（售价 − 变动成本）− 固定投入；打平利用率 = 打平小时 ÷ 可租小时',
+    formula: '贡献利润 = 售出小时 ×（售价 − 变动成本）；经营差额 = 贡献利润 − 固定投入；打平小时 = 固定投入 ÷ 单位贡献',
     results: [
       { label: '实际售出小时', value: r05.soldHours, unit: '小时' },
-      { label: '贡献', value: r05.contribution, unit: '元' },
-      { label: '经营差额', value: r05.operatingGap, unit: '元' },
+      { label: '贡献利润', value: r05.contribution, unit: '元' },
+      { label: '经营差额（扣固定投入后）', value: r05.operatingGap, unit: '元' },
       { label: '打平所需小时', value: r05.breakEvenHours, unit: '小时' },
       { label: '打平利用率', value: r05.breakEvenUtilization, unit: '%' },
     ],
-    constraints: ['假设容量与价格不变；平均利用率不能表达高峰排队与需求不足', '不是行业普遍利用率'],
+    constraints: [
+      '贡献利润未扣固定投入；经营差额 = 贡献利润 − 期间固定投入，两者不能混称净利润',
+      '假设容量与价格不变；平均利用率不能表达高峰排队与需求不足',
+      '不是行业普遍利用率',
+    ],
     entityId: 'case-h05-gpu-utilization',
   },
   {
@@ -329,6 +333,6 @@ export const productEconomicCases: Entity[] = [
   caseEntity('case-h03-course-refund', 'H03 课程容量与退款', economicModels[2], '399 元课卖 100 单、退 10 单，扣获客、支持与固定投入后还剩约 4,310 元。', ['p07-recorded-course', 'p08-live-bootcamp']),
   caseEntity('case-h04-subscription-usage', 'H04 云工作台的订阅加用量', economicModels[3], '会员 99 元加 100 元额度，单客户贡献 114 元；若会员本身含 100 元成本，只剩 14 元。', ['p28-managed-comfyui', 'p32-membership-plan', 'token-credits']),
   caseEntity('case-h05-gpu-utilization', 'H05 GPU 租赁利用率', economicModels[4], '利用率 50% 时每月还差 120 元；打平需要 400 小时，约 55.56%。', ['compute-rental']),
-  caseEntity('case-h06-localization', 'H06 多语译制项目', economicModels[5], '3 语种 100 分钟项目毛利 700 元，一次返工 800 元就变成亏损。', ['p52-subtitle-localization', 'p53-multilingual-dubbing']),
+  caseEntity('case-h06-localization', 'H06 多语译制项目', economicModels[5], '3 语种 100 分钟项目返工前差额 700 元，一次返工 800 元就变成亏损。', ['p52-subtitle-localization', 'p53-multilingual-dubbing']),
   caseEntity('case-h07-tool-vs-production', 'H07 直接卖工具与卖制作结果', economicModels[6], '一年卖文件贡献 6,000 元，接 10 个项目贡献 8,000 元；但两者成本结构、产能与风险完全不同。', ['workflow-file', 'p48-production-contract']),
 ]

@@ -112,6 +112,7 @@
 - 15 组商品概念辨析（Product/Offering/SKU、开源与商业许可、白标/OEM/VAR、卖文件 vs 卖执行 vs 卖结果等）。
 - H01–H07 演示经济模型以纯函数计算并由测试断言，全部标记为假设。
 - Copilot 知识简报加入商品目录、样本与证据等级。
+- 收口：H05 区分贡献利润/经营差额、H06 改为「返工前差额」；商品依赖区分必要依赖、可选实现与风险约束；证据卡区分上游技术 / 市场存在 / 经营行为。
 
 详见 `docs/verification/P0002-knowledge-coverage.md` 与 `P0002-verification.md`。
 

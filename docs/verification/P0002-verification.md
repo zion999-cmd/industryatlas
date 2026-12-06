@@ -75,3 +75,73 @@ npm run build        → ✓
 4. 淘宝为第三方索引、京东为公开集合、闲鱼为媒体报道、抖音为官方文档；未混同为直接购买数据。
 5. 未实现实时价格/库存、爬虫、推荐或交易能力（范围外）。
 6. 一个实体可承载多个 P 条目（如 P63），以商品目录区分交易标的；不是 64 个独立节点的一一映射。
+
+
+---
+
+# 收口（商品知识语义）
+
+基线 `771f6f2`。仅修正审查确认的语义问题，未扩大范围、未新增实体或计算器。
+
+## 1. 经济案例术语
+
+- H05：公式改为 `贡献利润 = 售出小时 ×（售价 − 变动成本）；经营差额 = 贡献利润 − 固定投入`；
+  输出标签改为「贡献利润」「经营差额（扣固定投入后）」，并在约束中说明两者不能混称净利润。
+- H06：案例通俗解释由「毛利 700 元」改为「返工前差额 700 元」。
+- 七组参数、计算函数与结果未修改（测试仍断言 54/200、6/500/−9、35,910/4,310、114/14、1,080/−120/55.56%、3,000/700/−100、6,000/8,000）。
+
+## 2. 商品关系语义
+
+商品行改为三类依赖：
+
+- `requires` → `depends_on`（缺少即无法交付）；
+- `optional` → `enables`（可选实现之一，可换技术或人工）；
+- `risks` → `governs`（许可/合规约束，风险指向商品）。
+
+具体修正：
+
+| 修正 | 结果 |
+|---|---|
+| 开源 GUI 封装不必然依赖 ComfyUI | `p15 → comfyui` 不再是 depends_on；改为 `comfyui → p15 enables`，并注明可基于 AUTOMATIC1111 等 |
+| 自动化模板不必然依赖 n8n | `automation-template → n8n` 改为 `n8n → automation-template enables` |
+| 垂直单工序软件不必然依赖 LLM | 改为 `llm → p21 enables`，注明可用规则或专用模型 |
+| 工作站整机 vs 芯片供应 | 芯片厂商不再「生产」工作站；改为 `accel-hardware supplies p26`（整机集成），芯片厂商仍是 `produces accel-hardware` |
+| 软件许可风险不是技术依赖 | 白标软件改为 `software-license-risk governs p23`，不再 depends_on |
+| 其他可选技术 | p13/p16/p33/p41/p43/p44/p49/p50/p52/p53 等按同一规则改为可选实现 |
+
+真正必要的依赖仍然保留：`p29 → inference`、`workflow-file → comfyui`、`p60 → platform/payment`、`p64 → ad-monetization` 等。
+
+## 3. 市场证据边界
+
+新增 `evidenceScope`：
+
+- `technology`：上游技术存在（P15 ← AUTOMATIC1111 / Toonflow 仓库与许可文本）；
+- `market`：同类商品/服务在公开渠道被观察到（商品索引、官方产品页、报道中的报价等）；
+- `business`：媒体报道的经营行为（P12 就业服务、P47 接单/工作室迁移）。
+
+商品证据卡按范围显示不同标题与「不能推出」：
+
+- technology：技术可获取不等于某商家使用了它，也不证明许可已履行或存在收入；
+- market：商品存在或标价不代表效果、销量、实际成交价或商家利润；
+- business：报道中的经营行为不等于已核实收入、利润或可持续性。
+
+## 4. 回归测试
+
+```
+npx tsc --noEmit     → 0 error
+npx vitest run       → 82 passed（products 16，含依赖语义与证据范围断言）
+npx playwright test  → 31 passed（P15 卡片断言「上游技术证据」与「技术可获取不等于…」）
+npm run build        → ✓
+```
+
+新增断言：
+
+- `p15 → comfyui` 不是 depends_on，`comfyui → p15` 是 enables；
+- `automation-template → n8n`、`p21 → llm`、`p23 → software-license-risk` 不再是 depends_on；
+- `accel-hardware supplies p26`，`chip-maker produces p26` 不存在；
+- 有样本的商品必须有 `evidenceScope`；
+- H05 公式/标签含「贡献利润」与「经营差额 = 贡献利润 − 固定投入」；H06 通俗解释不含「毛利」。
+
+## 5. 真实模型状态
+
+**未验证**（仍无凭证）。Copilot 结论来自 Mock 与本地检索。
