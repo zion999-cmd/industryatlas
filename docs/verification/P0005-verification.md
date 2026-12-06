@@ -120,7 +120,7 @@ npm run build        → ✓
 
 ## 11. 新克隆验证
 
-在全新目录 clone `feat/p0005-economic-models`（`d042fac`）后执行：
+在全新目录 clone `feat/p0005-economic-models`（`239c874`）后执行：
 
 ```
 npm ci                → ok
