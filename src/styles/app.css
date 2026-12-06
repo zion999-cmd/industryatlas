@@ -499,6 +499,28 @@ select:focus {
   padding: 14px 14px 26px;
   min-height: 0;
 }
+.right-body.is-copilot {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.right-pane {
+  min-height: 0;
+}
+.right-pane[hidden] {
+  display: none;
+}
+.right-pane-copilot {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.right-pane-copilot > * {
+  flex: 1;
+  min-height: 0;
+}
 
 .dossier-head .eyebrow {
   display: flex;

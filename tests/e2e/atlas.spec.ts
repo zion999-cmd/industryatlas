@@ -127,4 +127,32 @@ test.describe('Industry Atlas 认知地图', () => {
     await page.getByTestId('tab-dossier').click()
     await expect(page.getByTestId('dossier')).toContainText('9.9 元工具包的后端链路')
   })
+
+  test('切换「节点档案」与「AI Copilot」不丢失对话历史与输入草稿', async ({ page }) => {
+    // 用不可达的端点强制本地规则回答，避免依赖本机模型配置
+    await page.addInitScript(() => {
+      sessionStorage.setItem(
+        'industry-atlas.copilot.config',
+        JSON.stringify({ baseUrl: 'http://127.0.0.1:4399/v1', model: 'dead-model', apiKey: 'test-key' }),
+      )
+    })
+    await page.goto('/')
+    await page.getByTestId('tab-copilot').click()
+    await page.getByTestId('copilot-input').fill('9.9 元工具包怎么赚钱？')
+    await page.getByTestId('copilot-send').click()
+    await expect(page.getByText('本地规则回答').first()).toBeVisible({ timeout: 10_000 })
+
+    // 留下一条未发送的草稿
+    await page.getByTestId('copilot-input').fill('下一个问题：免费观众为什么值钱')
+
+    await page.getByTestId('tab-dossier').click()
+    await expect(page.getByTestId('dossier')).toBeVisible()
+    await page.getByTestId('tab-copilot').click()
+
+    // 历史仍在
+    await expect(page.getByText('9.9 元工具包怎么赚钱？').first()).toBeVisible()
+    await expect(page.getByText('本地规则回答').first()).toBeVisible()
+    // 草稿仍在
+    await expect(page.getByTestId('copilot-input')).toHaveValue('下一个问题：免费观众为什么值钱')
+  })
 })

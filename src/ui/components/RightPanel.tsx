@@ -31,13 +31,17 @@ export function RightPanel({ atlas, state, dispatch }: Props) {
           AI Copilot
         </button>
       </div>
-      <div className="right-body" style={state.tab === 'copilot' ? { padding: 0, overflow: 'hidden' } : undefined}>
-        {state.tab === 'dossier' ? <Dossier atlas={atlas} state={state} dispatch={dispatch} /> : null}
-        {state.tab === 'copilot' ? (
-          <div style={{ height: '100%', minHeight: 0 }}>
-            <Copilot atlas={atlas} state={state} dispatch={dispatch} />
-          </div>
-        ) : null}
+      {/*
+        两个面板始终挂载，只用 CSS 隐藏非当前标签：
+        否则切到「节点档案」再切回来，Copilot 会被卸载，对话历史与草稿全部丢失。
+      */}
+      <div className={`right-body ${state.tab === 'copilot' ? 'is-copilot' : ''}`}>
+        <div className="right-pane" hidden={state.tab !== 'dossier'}>
+          <Dossier atlas={atlas} state={state} dispatch={dispatch} />
+        </div>
+        <div className="right-pane right-pane-copilot" hidden={state.tab !== 'copilot'}>
+          <Copilot atlas={atlas} state={state} dispatch={dispatch} />
+        </div>
       </div>
     </aside>
   )
