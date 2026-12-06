@@ -155,4 +155,33 @@ test.describe('Industry Atlas 认知地图', () => {
     // 草稿仍在
     await expect(page.getByTestId('copilot-input')).toHaveValue('下一个问题：免费观众为什么值钱')
   })
+
+  test('模型设置显示服务端生效配置，但不显示凭证', async ({ page }) => {
+    await page.route('**/api/copilot/status', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          serverKeyConfigured: true,
+          serverMode: 'server',
+          source: 'pi',
+          model: 'deepseek-flash',
+          baseUrlHost: 'api.deepseek.com',
+          provider: 'deepseek',
+        }),
+      }),
+    )
+    await page.goto('/')
+    await page.getByTestId('tab-copilot').click()
+    await page.getByTestId('copilot-settings').click()
+
+    const card = page.getByTestId('server-config')
+    await expect(card).toBeVisible()
+    await expect(card).toContainText('本机 Pi')
+    await expect(card).toContainText('deepseek')
+    await expect(card).toContainText('deepseek-flash')
+    await expect(card).toContainText('api.deepseek.com')
+    await expect(card).toContainText('仅服务端，不显示')
+    await expect(page.getByTestId('copilot-base-url')).toHaveAttribute('placeholder', '留空则使用服务端配置')
+  })
 })

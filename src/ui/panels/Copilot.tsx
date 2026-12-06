@@ -81,6 +81,11 @@ export function Copilot({ atlas, state, dispatch }: Props) {
   const [config, setConfig] = useState<CopilotConfig>(() => loadConfig())
   const [serverKey, setServerKey] = useState(false)
   const [serverSource, setServerSource] = useState<'env' | 'pi' | null>(null)
+  const [serverInfo, setServerInfo] = useState<{ model: string | null; baseUrlHost: string | null; provider: string | null }>({
+    model: null,
+    baseUrlHost: null,
+    provider: null,
+  })
   const scrollRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -89,6 +94,7 @@ export function Copilot({ atlas, state, dispatch }: Props) {
       if (!alive) return
       setServerKey(status.serverKeyConfigured)
       setServerSource(status.source)
+      setServerInfo({ model: status.model, baseUrlHost: status.baseUrlHost, provider: status.provider })
     })
     return () => {
       alive = false
@@ -243,10 +249,45 @@ export function Copilot({ atlas, state, dispatch }: Props) {
         {showSettings ? (
           <div className="settings">
             <strong style={{ fontSize: 12 }}>模型服务设置</strong>
+            {serverKey ? (
+              <div className="server-config" data-testid="server-config">
+                <div className="server-config-head">
+                  <span className="tag accent">服务端已配置</span>
+                  <span className="tag">{serverSource === 'pi' ? '本机 Pi' : '环境变量'}</span>
+                </div>
+                <dl>
+                  {serverInfo.provider ? (
+                    <>
+                      <dt>Provider</dt>
+                      <dd>{serverInfo.provider}</dd>
+                    </>
+                  ) : null}
+                  {serverInfo.model ? (
+                    <>
+                      <dt>模型</dt>
+                      <dd>{serverInfo.model}</dd>
+                    </>
+                  ) : null}
+                  {serverInfo.baseUrlHost ? (
+                    <>
+                      <dt>地址</dt>
+                      <dd>{serverInfo.baseUrlHost}</dd>
+                    </>
+                  ) : null}
+                  <dt>凭证</dt>
+                  <dd>已配置（仅服务端，不显示）</dd>
+                </dl>
+                <div className="hint">
+                  下面的输入框留空即使用这套配置；如果要换成你自己的模型，请同时填写地址、模型和你的 Key。
+                </div>
+              </div>
+            ) : (
+              <div className="hint">当前没有服务端模型配置，填写下面的地址、模型和 Key 即可使用自己的模型。</div>
+            )}
             <label>
               服务地址（OpenAI 兼容）
               <input
-                placeholder="https://api.openai.com/v1"
+                placeholder={serverKey ? '留空则使用服务端配置' : 'https://api.openai.com/v1'}
                 value={config.baseUrl}
                 onChange={(e) => updateConfig({ baseUrl: e.target.value })}
                 data-testid="copilot-base-url"
@@ -255,7 +296,7 @@ export function Copilot({ atlas, state, dispatch }: Props) {
             <label>
               模型名称
               <input
-                placeholder="gpt-4o-mini"
+                placeholder={serverKey ? '留空则使用服务端模型' : 'gpt-4o-mini'}
                 value={config.model}
                 onChange={(e) => updateConfig({ model: e.target.value })}
                 data-testid="copilot-model"
@@ -294,8 +335,8 @@ export function Copilot({ atlas, state, dispatch }: Props) {
                 当前状态：{modelReady ? '已配置模型服务' : '未配置 → 使用本地规则'}
                 {serverKey
                   ? serverSource === 'pi'
-                    ? '（复用本机 Pi 的模型配置，凭证只在服务端）'
-                    : '（服务端已有凭证）'
+                    ? `（复用本机 Pi${serverInfo.model ? ` · ${serverInfo.model}` : ''}，凭证只在服务端）`
+                    : `（服务端已有凭证${serverInfo.model ? ` · ${serverInfo.model}` : ''}）`
                   : ''}
               </span>
             </div>
@@ -338,7 +379,9 @@ export function Copilot({ atlas, state, dispatch }: Props) {
           </button>
           <span className="engine-note">
             {modelReady
-              ? '使用已配置模型'
+              ? serverKey && !config.apiKey
+                ? `使用服务端模型${serverInfo.model ? `（${serverInfo.model}）` : ''}`
+                : '使用你填写的模型'
               : '未配置模型：用本地规则回答，地图照常可用'}
           </span>
         </div>

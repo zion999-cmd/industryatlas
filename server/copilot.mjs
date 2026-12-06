@@ -238,11 +238,23 @@ export async function handleCopilotRequest(req, res) {
   if (req.method === 'GET' && url.startsWith('/api/copilot/status')) {
     const resolved = resolveRequestConfig({}, process.env, piProfile)
     const envKey = Boolean(process.env.ATLAS_API_KEY || process.env.OPENAI_API_KEY)
+    const active = resolved.ok && resolved.mode === 'server'
+    let baseUrlHost = null
+    if (active) {
+      try {
+        baseUrlHost = new URL(resolved.config.baseUrl).hostname
+      } catch {
+        baseUrlHost = null
+      }
+    }
     sendJson(res, 200, {
-      serverKeyConfigured: resolved.ok ? resolved.mode === 'server' : false,
+      serverKeyConfigured: active,
       serverMode: resolved.ok ? resolved.mode : null,
-      // 只说明凭证来源，不回显地址、模型或凭证本身
-      source: resolved.ok && resolved.mode === 'server' ? (envKey ? 'env' : piProfile ? 'pi' : null) : null,
+      // 只说明凭证来源，不回显地址路径与凭证；模型名与域名不是机密，便于用户确认当前配置
+      source: active ? (envKey ? 'env' : piProfile ? 'pi' : null) : null,
+      model: active ? resolved.config.model || null : null,
+      baseUrlHost,
+      provider: active && !envKey ? piProfile?.provider ?? null : active ? 'env' : null,
     })
     return true
   }

@@ -154,6 +154,9 @@ npm run serve
 
 可用 `GET /api/copilot/status` 自查：`{"serverKeyConfigured":true,"source":"pi"}`。
 
+打开页面里的「模型设置」可以看到服务端**当前生效的配置**（来源、provider、模型、域名），
+但不会显示凭证；输入框留空即代表使用服务端配置。
+
 Copilot 通过结构化操作控制地图，**所有操作都在客户端校验**，未知节点 / 未知视角 / 非法参数一律拒绝，且 Copilot 不能修改知识数据：
 
 | 操作 | 参数 | 说明 |

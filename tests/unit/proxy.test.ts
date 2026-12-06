@@ -332,7 +332,16 @@ describe('代理端到端安全行为', () => {
     const text = await res.text()
     expect(text).not.toContain('sk-server')
     expect(text).not.toContain(String(new URL(upstreamUrl).port))
-    const data = JSON.parse(text) as { serverKeyConfigured: boolean }
+    const data = JSON.parse(text) as {
+      serverKeyConfigured: boolean
+      model: string | null
+      baseUrlHost: string | null
+      source: string | null
+    }
     expect(data.serverKeyConfigured).toBe(true)
+    // 模型名与域名可用于确认当前配置，但凭证与端口不能出现
+    expect(data.model).toBe('server-model')
+    expect(data.baseUrlHost).toBe('127.0.0.1')
+    expect(data.source).toBe('env')
   })
 })

@@ -74,11 +74,26 @@ export interface AskResult {
   status?: number
 }
 
+const emptyStatus = (): ServerStatus => ({
+  serverKeyConfigured: false,
+  serverMode: null,
+  source: null,
+  model: null,
+  baseUrlHost: null,
+  provider: null,
+})
+
 export interface ServerStatus {
   serverKeyConfigured: boolean
   serverMode: 'server' | 'user' | null
   /** 服务端凭证来源：环境变量或本机 Pi 配置 */
   source: 'env' | 'pi' | null
+  /** 服务端当前生效的模型名（非机密） */
+  model: string | null
+  /** 服务端地址的域名（不含路径与凭证） */
+  baseUrlHost: string | null
+  /** 本机 Pi 的 provider 名称（如 deepseek） */
+  provider: string | null
 }
 
 export async function askModel(
@@ -123,14 +138,17 @@ export async function askModel(
 export async function fetchServerStatus(): Promise<ServerStatus> {
   try {
     const res = await fetch('/api/copilot/status')
-    if (!res.ok) return { serverKeyConfigured: false, serverMode: null, source: null }
+    if (!res.ok) return emptyStatus()
     const data = (await res.json()) as Partial<ServerStatus>
     return {
       serverKeyConfigured: Boolean(data.serverKeyConfigured),
       serverMode: data.serverMode ?? null,
       source: data.source ?? null,
+      model: data.model ?? null,
+      baseUrlHost: data.baseUrlHost ?? null,
+      provider: data.provider ?? null,
     }
   } catch {
-    return { serverKeyConfigured: false, serverMode: null, source: null }
+    return emptyStatus()
   }
 }
