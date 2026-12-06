@@ -22,6 +22,23 @@ npm run build        # 类型检查 + 构建到 dist/
 npm run serve        # http://127.0.0.1:4173 （静态托管 dist + /api/copilot 代理）
 ```
 
+### 一键启停（后台运行）
+
+```bash
+./scripts/start.sh --dev      # 开发模式（Vite，默认 127.0.0.1:5173，热更新）
+./scripts/start.sh            # 生产模式（先构建，再 127.0.0.1:4173）
+./scripts/start.sh --dev --port 5180 --host 127.0.0.1
+./scripts/stop.sh             # 停止；10 秒未退出可加 --force
+
+# 也可以用 npm
+npm start -- --dev            # 等价于 ./scripts/start.sh --dev
+npm stop                      # 等价于 ./scripts/stop.sh
+```
+
+- 后台进程 PID 写入 `.run/atlas.pid`，日志写入 `.run/atlas.log`（`.run/` 已被 gitignore）。
+- 启动前会检查端口占用并给出占用进程；健康检查通过后才报告成功。
+- 重复执行 `start.sh` 不会重复启动；`.env` 若存在会自动加载。
+
 - 地图主体**完全离线可用**，不依赖任何模型服务。
 - AI Copilot 需要模型服务时，通过本地最小代理转发（见第 4 节）。没有配置也能用本地规则回答。
 

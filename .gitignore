@@ -24,3 +24,6 @@ docs/screenshots/local-*
 
 # 交付物需要可复现的依赖树（覆盖全局 ignore）
 !package-lock.json
+
+# 本地运行脚本的 pid/日志
+.run/
