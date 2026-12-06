@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
 import shortDramaDomain from './domain'
+import { localizeDomain } from './i18n/domain'
 import { buildAtlasIndex } from './core/atlas'
 import { atlasReducer, initialState } from './core/state'
 import { validateDomain } from './core/validate'
@@ -9,15 +10,23 @@ import { RightPanel } from './ui/components/RightPanel'
 import { TopBar } from './ui/components/TopBar'
 import { EconomicsDrawer } from './ui/panels/EconomicsDrawer'
 import { ContrastsDrawer } from './ui/panels/ContrastsDrawer'
+import { useLocale } from './i18n/locale'
 import { PathBar } from './ui/panels/PathBar'
 import './styles/app.css'
 
 export default function App() {
-  const atlas = useMemo(() => buildAtlasIndex(shortDramaDomain), [])
+  const [locale] = useLocale()
+  const domain = useMemo(() => localizeDomain(shortDramaDomain, locale), [locale])
+  const atlas = useMemo(() => buildAtlasIndex(domain), [domain])
   const [state, dispatch] = useReducer(atlasReducer, initialState(shortDramaDomain.views[0].id))
   const [economicsOpen, setEconomicsOpen] = useState(false)
   const [contrastsOpen, setContrastsOpen] = useState(false)
   const view = atlas.viewById.get(state.viewId) ?? atlas.domain.views[0]
+
+  useEffect(() => {
+    document.documentElement.lang = locale
+    document.title = locale === 'en' ? 'Industry Atlas · Cognitive Map' : 'Industry Atlas · 产业认知地图'
+  }, [locale])
 
   // 开发态把知识数据错误暴露出来，避免静默腐坏
   useEffect(() => {

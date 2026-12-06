@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
 import type { AtlasIndex } from '../../core/atlas'
 import { defaultValues, formatValue, runCalculator } from '../../core/economics'
-import { CERTAINTY_LABEL, type CalculatorDef } from '../../core/types'
+import { type CalculatorDef } from '../../core/types'
+import { useTr, certaintyLabel } from '../../i18n/ui'
+import { useLocale } from '../../i18n/locale'
 
 interface Props {
   atlas: AtlasIndex
@@ -9,6 +11,8 @@ interface Props {
 }
 
 function CalculatorCard({ calc }: { calc: CalculatorDef }) {
+  const t = useTr()
+  const [locale] = useLocale()
   const [values, setValues] = useState<Record<string, number>>(() => defaultValues(calc))
   const outputs = useMemo(() => runCalculator(calc, values), [calc, values])
 
@@ -16,7 +20,7 @@ function CalculatorCard({ calc }: { calc: CalculatorDef }) {
     <div className="calc" data-testid={`calc-${calc.id}`}>
       <h4>{calc.name}</h4>
       <div className="calc-q">
-        {calc.question} · <span className="tag warn">{CERTAINTY_LABEL[calc.certainty]}</span>
+        {calc.question} · <span className="tag warn">{certaintyLabel(calc.certainty, locale)}</span>
       </div>
       <div className="calc-params">
         {calc.params.map((param) => {
@@ -43,7 +47,7 @@ function CalculatorCard({ calc }: { calc: CalculatorDef }) {
                 />
                 <input
                   type="number"
-                  aria-label={`${param.label}数值`}
+                  aria-label={t('{label}数值', { label: param.label })}
                   value={value}
                   step={step}
                   min={param.min}
@@ -79,18 +83,19 @@ function CalculatorCard({ calc }: { calc: CalculatorDef }) {
 }
 
 export function EconomicsDrawer({ atlas, onClose }: Props) {
+  const t = useTr()
   return (
     <div className="drawer-backdrop" onClick={onClose} data-testid="economics-drawer">
       <div className="drawer" onClick={(e) => e.stopPropagation()}>
         <div className="drawer-head">
-          <h3>经济模型 · 用假设参数自己算一遍</h3>
+          <h3>{t('经济模型 · 用假设参数自己算一遍')}</h3>
           <button className="ghost-btn" onClick={onClose} data-testid="close-economics">
-            关闭
+            {t('关闭')}
           </button>
         </div>
         <div className="drawer-body">
           <p className="notice">
-            所有数字都是<strong>可替换的假设参数</strong>，用于演示量级关系；没有任何行业统计或市场评分。
+            {t('所有数字都是可替换的假设参数，用于演示量级关系；没有任何行业统计或市场评分。')}
           </p>
           {atlas.domain.calculators.map((calc) => (
             <CalculatorCard key={calc.id} calc={calc} />

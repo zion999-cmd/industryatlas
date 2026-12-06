@@ -5,6 +5,8 @@ import { opsToActions, parseCopilotReply, validateOp, type CopilotOp } from '../
 import { localCopilot } from '../../core/copilot-local'
 import type { AtlasAction, AtlasState } from '../../core/state'
 import { askModel, fetchServerStatus, loadConfig, saveConfig, type CopilotConfig } from '../lib/copilotClient'
+import { useLocale } from '../../i18n/locale'
+import { useTr } from '../../i18n/ui'
 
 interface Props {
   atlas: AtlasIndex
@@ -67,6 +69,8 @@ function MessageBody({ content }: { content: string }) {
 }
 
 export function Copilot({ atlas, state, dispatch }: Props) {
+  const t = useTr()
+  const [locale] = useLocale()
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
@@ -118,9 +122,9 @@ export function Copilot({ atlas, state, dispatch }: Props) {
       else rejected.push(result.reason)
     }
     if (valid.length > 0) {
-      const { actions, applied } = opsToActions(atlas, state, valid)
+      const { actions, applied } = opsToActions(atlas, state, valid, locale)
       actions.forEach((action) => dispatch(action))
-      dispatch({ type: 'notice', message: `Copilot 已联动地图：${applied.join('；')}` })
+      dispatch({ type: 'notice', message: t('Copilot 已联动地图：{list}', { list: applied.join('; ') }) })
       return { applied, rejected }
     }
     return { applied: [], rejected }
@@ -135,7 +139,7 @@ export function Copilot({ atlas, state, dispatch }: Props) {
     setMessages((prev) => [
       ...prev,
       userMsg,
-      { id: pendingId, role: 'assistant', content: '正在查知识库与地图…', pending: true },
+      { id: pendingId, role: 'assistant', content: t('正在查知识库与地图…'), pending: true },
     ])
     setBusy(true)
 
@@ -145,9 +149,9 @@ export function Copilot({ atlas, state, dispatch }: Props) {
 
     try {
       if (modelReady) {
-        const result = await askModel(atlas, state, question, history, config)
+        const result = await askModel(atlas, state, question, history, config, locale)
         if (!result.ok || result.content === undefined) {
-          const local = localCopilot(atlas, state, question)
+          const local = localCopilot(atlas, state, question, locale)
           const { applied, rejected } = runOps(local.ops)
           setMessages((prev) =>
             prev.map((m) =>
@@ -155,7 +159,7 @@ export function Copilot({ atlas, state, dispatch }: Props) {
                 ? {
                     id: pendingId,
                     role: 'assistant',
-                    content: `${local.reply}\n\n> 模型调用失败：${result.error ?? '未知错误'}。已自动降级为本地规则回答，地图仍可正常使用。`,
+                    content: `${local.reply}\n\n> ${t('模型调用失败：{error}。已自动降级为本地规则回答，地图仍可正常使用。', { error: result.error ?? t('未知错误') })}`,
                     engine: 'local-rules',
                     applied,
                     rejected,
@@ -175,7 +179,7 @@ export function Copilot({ atlas, state, dispatch }: Props) {
               ? {
                   id: pendingId,
                   role: 'assistant',
-                  content: parsed.reply || '（模型没有返回文字内容）',
+                  content: parsed.reply || t('（模型没有返回文字内容）'),
                   engine: 'model',
                   applied,
                   rejected,
@@ -184,7 +188,7 @@ export function Copilot({ atlas, state, dispatch }: Props) {
           ),
         )
       } else {
-        const local = localCopilot(atlas, state, question)
+        const local = localCopilot(atlas, state, question, locale)
         const { applied, rejected } = runOps(local.ops)
         setMessages((prev) =>
           prev.map((m) =>
@@ -202,7 +206,7 @@ export function Copilot({ atlas, state, dispatch }: Props) {
                 id: pendingId,
                 role: 'assistant',
                 error: true,
-                content: `出错了：${(error as Error).message}。地图功能不受影响，可以继续手动探索。`,
+                content: t('出错了：{error}。地图功能不受影响，可以继续手动探索。', { error: (error as Error).message }),
               }
             : m,
         ),
@@ -223,7 +227,7 @@ export function Copilot({ atlas, state, dispatch }: Props) {
       <div className="chat-scroll" ref={scrollRef}>
         {messages.map((m) => (
           <div key={m.id} className={`msg ${m.role} ${m.pending ? 'pending' : ''} ${m.error ? 'error' : ''}`}>
-            <MessageBody content={m.content} />
+            <MessageBody content={m.id === 'welcome' ? t(m.content) : m.content} />
             {m.applied?.length || m.rejected?.length ? (
               <div className="msg-meta">
                 {m.applied?.map((a) => (
@@ -240,7 +244,7 @@ export function Copilot({ atlas, state, dispatch }: Props) {
             ) : null}
             {m.engine ? (
               <div className="msg-meta">
-                {m.engine === 'model' ? '模型回答' : '本地规则回答（未连接模型）'}
+                {m.engine === 'model' ? t('模型回答') : t('本地规则回答（未连接模型）')}
               </div>
             ) : null}
           </div>
@@ -248,12 +252,12 @@ export function Copilot({ atlas, state, dispatch }: Props) {
 
         {showSettings ? (
           <div className="settings">
-            <strong style={{ fontSize: 12 }}>模型服务设置</strong>
+            <strong style={{ fontSize: 12 }}>{t('模型服务设置')}</strong>
             {serverKey ? (
               <div className="server-config" data-testid="server-config">
                 <div className="server-config-head">
-                  <span className="tag accent">服务端已配置</span>
-                  <span className="tag">{serverSource === 'pi' ? '本机 Pi' : '环境变量'}</span>
+                  <span className="tag accent">{t('服务端已配置')}</span>
+                  <span className="tag">{serverSource === 'pi' ? t('本机 Pi') : t('环境变量')}</span>
                 </div>
                 <dl>
                   {serverInfo.provider ? (
@@ -264,49 +268,49 @@ export function Copilot({ atlas, state, dispatch }: Props) {
                   ) : null}
                   {serverInfo.model ? (
                     <>
-                      <dt>模型</dt>
+                      <dt>{t('模型')}</dt>
                       <dd>{serverInfo.model}</dd>
                     </>
                   ) : null}
                   {serverInfo.baseUrlHost ? (
                     <>
-                      <dt>地址</dt>
+                      <dt>{t('地址')}</dt>
                       <dd>{serverInfo.baseUrlHost}</dd>
                     </>
                   ) : null}
-                  <dt>凭证</dt>
-                  <dd>已配置（仅服务端，不显示）</dd>
+                  <dt>{t('凭证')}</dt>
+                  <dd>{t('已配置（仅服务端，不显示）')}</dd>
                 </dl>
                 <div className="hint">
-                  下面的输入框留空即使用这套配置；如果要换成你自己的模型，请同时填写地址、模型和你的 Key。
+                  {t('下面的输入框留空即使用这套配置；如果要换成你自己的模型，请同时填写地址、模型和你的 Key。')}
                 </div>
               </div>
             ) : (
-              <div className="hint">当前没有服务端模型配置，填写下面的地址、模型和 Key 即可使用自己的模型。</div>
+              <div className="hint">{t('当前没有服务端模型配置，填写下面的地址、模型和 Key 即可使用自己的模型。')}</div>
             )}
             <label>
-              服务地址（OpenAI 兼容）
+              {t('服务地址（OpenAI 兼容）')}
               <input
-                placeholder={serverKey ? '留空则使用服务端配置' : 'https://api.openai.com/v1'}
+                placeholder={serverKey ? t('留空则使用服务端配置') : 'https://api.openai.com/v1'}
                 value={config.baseUrl}
                 onChange={(e) => updateConfig({ baseUrl: e.target.value })}
                 data-testid="copilot-base-url"
               />
             </label>
             <label>
-              模型名称
+              {t('模型名称')}
               <input
-                placeholder={serverKey ? '留空则使用服务端模型' : 'gpt-4o-mini'}
+                placeholder={serverKey ? t('留空则使用服务端模型') : 'gpt-4o-mini'}
                 value={config.model}
                 onChange={(e) => updateConfig({ model: e.target.value })}
                 data-testid="copilot-model"
               />
             </label>
             <label>
-              API Key（默认只存在当前标签页，不进代码与仓库）
+              {t('API Key（默认只存在当前标签页，不进代码与仓库）')}
               <input
                 type="password"
-                placeholder={serverKey ? '留空则使用服务端凭证' : 'sk-...'}
+                placeholder={serverKey ? t('留空则使用服务端凭证') : 'sk-...'}
                 value={config.apiKey}
                 onChange={(e) => updateConfig({ apiKey: e.target.value })}
                 data-testid="copilot-api-key"
@@ -319,24 +323,23 @@ export function Copilot({ atlas, state, dispatch }: Props) {
                 onChange={(e) => updateConfig({ remember: e.target.checked })}
                 data-testid="copilot-remember"
               />
-              <span className="hint">记住凭证（仅本机浏览器，明示后才会持久化）</span>
+              <span className="hint">{t('记住凭证（仅本机浏览器，明示后才会持久化）')}</span>
             </label>
             <div className="row">
               <span className="hint">
-                请求经由本地最小代理转发（/api/copilot）。服务端凭证只会发往服务端配置的地址，
-                自定义地址必须同时使用你自己的 Key。
+                {t('请求经由本地最小代理转发（/api/copilot）。服务端凭证只会发往服务端配置的地址，自定义地址必须同时使用你自己的 Key。')}
               </span>
             </div>
             <div className="row">
               <button className="chip" onClick={() => setShowSettings(false)}>
-                收起
+                {t('收起')}
               </button>
               <span className="hint">
-                当前状态：{modelReady ? '已配置模型服务' : '未配置 → 使用本地规则'}
+                {t('当前状态：')}{modelReady ? t('已配置模型服务') : t('未配置 → 使用本地规则')}
                 {serverKey
                   ? serverSource === 'pi'
-                    ? `（复用本机 Pi${serverInfo.model ? ` · ${serverInfo.model}` : ''}，凭证只在服务端）`
-                    : `（服务端已有凭证${serverInfo.model ? ` · ${serverInfo.model}` : ''}）`
+                    ? t('（复用本机 Pi{model}，凭证只在服务端）', { model: serverInfo.model ? ` · ${serverInfo.model}` : '' })
+                    : t('（服务端已有凭证{model}）', { model: serverInfo.model ? ` · ${serverInfo.model}` : '' })
                   : ''}
               </span>
             </div>
@@ -345,11 +348,11 @@ export function Copilot({ atlas, state, dispatch }: Props) {
 
         {messages.length <= 1 ? (
           <div className="settings" style={{ background: 'transparent', borderStyle: 'dashed' }}>
-            <span className="hint">可以试着问：</span>
+            <span className="hint">{t('可以试着问：')}</span>
             <div className="chain-links">
               {SUGGESTIONS.map((s) => (
-                <button key={s} className="node-link" onClick={() => send(s)}>
-                  {s}
+                <button key={s} className="node-link" onClick={() => send(t(s))}>
+                  {t(s)}
                 </button>
               ))}
             </div>
@@ -360,7 +363,7 @@ export function Copilot({ atlas, state, dispatch }: Props) {
       <div className="chat-input">
         <textarea
           value={input}
-          placeholder="问点什么，例如：9.9 元工具包怎么实现后端变现？"
+          placeholder={t('问点什么，例如：9.9 元工具包怎么实现后端变现？')}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
@@ -372,23 +375,23 @@ export function Copilot({ atlas, state, dispatch }: Props) {
         />
         <div className="chat-actions">
           <button className="send-btn" disabled={busy || !input.trim()} onClick={() => void send(input)} data-testid="copilot-send">
-            {busy ? '思考中…' : '提问'}
+            {busy ? t('思考中…') : t('提问')}
           </button>
           <button className="link-btn" onClick={() => setShowSettings((v) => !v)} data-testid="copilot-settings">
-            模型设置
+            {t('模型设置')}
           </button>
           <span className="engine-note">
             {modelReady
               ? serverKey && !config.apiKey
-                ? `使用服务端模型${serverInfo.model ? `（${serverInfo.model}）` : ''}`
-                : '使用你填写的模型'
-              : '未配置模型：用本地规则回答，地图照常可用'}
+                ? t('使用服务端模型{model}', { model: serverInfo.model ? `（${serverInfo.model}）` : '' })
+                : t('使用你填写的模型')
+              : t('未配置模型：用本地规则回答，地图照常可用')}
           </span>
         </div>
         {state.selectedId ? (
           <div className="engine-note" style={{ maxWidth: 'none', textAlign: 'left', marginTop: 4 }}>
-            上下文已带入：{entityName(atlas, state.selectedId)}
-            {state.pathId ? ` · 路径 ${atlas.pathById.get(state.pathId)?.title ?? ''}` : ''}
+            {t('上下文已带入：')}{entityName(atlas, state.selectedId)}
+            {state.pathId ? ` · ${t('路径')} ${atlas.pathById.get(state.pathId)?.title ?? ''}` : ''}
           </div>
         ) : null}
       </div>

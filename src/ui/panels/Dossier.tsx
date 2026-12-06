@@ -1,7 +1,9 @@
 import type { AtlasIndex } from '../../core/atlas'
 import { entityName } from '../../core/atlas'
 import type { AtlasAction, AtlasState } from '../../core/state'
-import { CERTAINTY_LABEL, EVIDENCE_GRADE_LABEL, type Entity, type Profile } from '../../core/types'
+import { type Entity, type Profile } from '../../core/types'
+import { useTr, certaintyLabel, evidenceLabel } from '../../i18n/ui'
+import { useLocale } from '../../i18n/locale'
 import { focusNode } from '../lib/navigate'
 
 const FIELD_LABELS: Record<keyof Profile, string> = {
@@ -44,7 +46,7 @@ interface Props {
 
 function fieldValue(key: keyof Profile, value: unknown): string | null {
   void key
-  if (Array.isArray(value)) return value.filter(Boolean).join('；')
+  if (Array.isArray(value)) return value.filter(Boolean).join('; ')
   if (typeof value === 'string' && value.trim()) return value
   return null
 }
@@ -60,6 +62,8 @@ function EntityDossier({
   state: AtlasState
   dispatch: (a: AtlasAction) => void
 }) {
+  const t = useTr()
+  const [locale] = useLocale()
   const typeMeta = atlas.typeById.get(entity.type)
   const cluster = atlas.clusterById.get(entity.clusterId)
   const level = entity.levelId ? atlas.levelById.get(entity.levelId) : undefined
@@ -82,11 +86,11 @@ function EntityDossier({
     <div data-testid="dossier">
       <div className="dossier-head">
         <div className="eyebrow">
-          <span className="tag">{level ? `${level.id} ${level.label}` : '横切'}</span>
+          <span className="tag">{level ? `${level.id} ${level.label}` : t('横切')}</span>
           <span className="tag">{cluster?.label ?? entity.clusterId}</span>
           <span className="tag">{typeMeta?.label ?? entity.type}</span>
           <span className={`tag ${entity.certainty === 'fact' ? 'accent' : 'warn'}`}>
-            {CERTAINTY_LABEL[entity.certainty]}
+            {certaintyLabel(entity.certainty, locale)}
           </span>
         </div>
         <h3>{entity.name}</h3>
@@ -101,7 +105,7 @@ function EntityDossier({
             if (!value) return null
             return (
               <div key={f} style={{ display: 'contents' }}>
-                <dt>{FIELD_LABELS[f]}</dt>
+                <dt>{t(FIELD_LABELS[f])}</dt>
                 <dd>{value}</dd>
               </div>
             )
@@ -111,13 +115,13 @@ function EntityDossier({
         {entity.profile?.chain ? (
           <>
             <h4 className="sub-title">
-              经营链路解剖
-              <span className="tag warn">{CERTAINTY_LABEL[entity.profile.chain.certainty]}</span>
+              {t('经营链路解剖')}
+              <span className="tag warn">{certaintyLabel(entity.profile.chain.certainty, locale)}</span>
             </h4>
             <div className="chain">
               {entity.profile.chain.stages.map((stage) => (
                 <div className="chain-stage" key={stage.stage}>
-                  <span className="cs-name">{STAGE_LABELS[stage.stage] ?? stage.stage}</span>
+                  <span className="cs-name">{STAGE_LABELS[stage.stage] ? t(STAGE_LABELS[stage.stage]) : stage.stage}</span>
                   <div>
                     <span className="cs-note">{stage.note}</span>
                     <div className="chain-links">
@@ -137,12 +141,12 @@ function EntityDossier({
             </div>
             {entity.profile.chain.gaps?.length ? (
               <dl className="field-grid">
-                <dt>可能缺失</dt>
-                <dd>{entity.profile.chain.gaps.join('；')}</dd>
+                <dt>{t('可能缺失')}</dt>
+                <dd>{entity.profile.chain.gaps.join('; ')}</dd>
                 {entity.profile.chain.extensions?.length ? (
                   <>
-                    <dt>能力延伸</dt>
-                    <dd>{entity.profile.chain.extensions.join('；')}</dd>
+                    <dt>{t('能力延伸')}</dt>
+                    <dd>{entity.profile.chain.extensions.join('; ')}</dd>
                   </>
                 ) : null}
               </dl>
@@ -152,7 +156,7 @@ function EntityDossier({
 
         {entity.profile?.relatedConcepts?.length ? (
           <>
-            <h4 className="sub-title">关联概念</h4>
+            <h4 className="sub-title">{t('关联概念')}</h4>
             <div className="chain-links">
               {entity.profile.relatedConcepts.map((id) => (
                 <button
@@ -169,7 +173,7 @@ function EntityDossier({
 
         {catalogEntries.length > 0 ? (
           <>
-            <h4 className="sub-title">商品档案（产业商品图谱）</h4>
+            <h4 className="sub-title">{t('商品档案（产业商品图谱）')}</h4>
             {catalogEntries.map((entry) => {
               const family = atlas.domain.productFamilies.find((f) => f.id === entry.familyId)
               const samples = (entry.sampleIds ?? [])
@@ -184,19 +188,19 @@ function EntityDossier({
                     <span className="tag accent">{entry.id}</span>
                     <span className="tag">{family?.label ?? entry.familyId}</span>
                     <span className={`tag ${entry.grade === 'S' ? 'accent' : 'warn'}`}>
-                      {EVIDENCE_GRADE_LABEL[entry.grade]}
+                      {evidenceLabel(entry.grade, locale)}
                     </span>
                   </div>
-                  <div className="product-offering">交易标的：{entry.offering}</div>
+                  <div className="product-offering">{t('交易标的：')}{entry.offering}</div>
                   {entry.note ? <div className="product-note">{entry.note}</div> : null}
                   {samples.length > 0 ? (
                     <div className="product-samples">
                       <div className="product-sub">
                         {entry.evidenceScope === 'technology'
-                          ? '上游技术证据（证明可被封装的技术基础存在，不证明任何商家已采用、已获许可或已盈利）'
+                          ? t('上游技术证据（证明可被封装的技术基础存在，不证明任何商家已采用、已获许可或已盈利）')
                           : entry.evidenceScope === 'business'
-                            ? '经营行为证据（媒体报道的经营行为，未独立核实其收入与利润）'
-                            : '市场存在证据（同类商品/服务在公开渠道被观察到，不证明该商家效果、销量或利润）'}
+                            ? t('经营行为证据（媒体报道的经营行为，未独立核实其收入与利润）')
+                            : t('市场存在证据（同类商品/服务在公开渠道被观察到，不证明该商家效果、销量或利润）')}
                       </div>
                       {samples.map((sample) => (
                         <div className="product-sample" key={sample.id}>
@@ -204,14 +208,14 @@ function EntityDossier({
                           <div>
                             <div className="product-sample-channel">{sample.channel}</div>
                             <div className="product-sample-text">{sample.observed}</div>
-                            <div className="product-sample-meta">支持：{sample.supports}</div>
-                            <div className="product-sample-meta">仍未知：{sample.unknown}</div>
+                            <div className="product-sample-meta">{t('支持：')}{sample.supports}</div>
+                            <div className="product-sample-meta">{t('仍未知：')}{sample.unknown}</div>
                           </div>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <div className="product-sub">没有对应的公开样本：这是机制性商品类型，不能当作在售 SKU 统计。</div>
+                    <div className="product-sub">{t('没有对应的公开样本：这是机制性商品类型，不能当作在售 SKU 统计。')}</div>
                   )}
                   {refs.length > 0 ? (
                     <div className="product-sources">
@@ -229,14 +233,14 @@ function EntityDossier({
                     </div>
                   ) : null}
                   <div className="product-cannot">
-                    不能推出：
+                    {t('不能推出：')}
                     {entry.evidenceScope === 'technology'
-                      ? '技术可获取不等于某商家使用了它；也不证明许可义务已履行或存在真实收入。'
+                      ? t('技术可获取不等于某商家使用了它；也不证明许可义务已履行或存在真实收入。')
                       : entry.evidenceScope === 'business'
-                        ? '报道中的经营行为不等于已核实收入、利润或可持续性，也不代表所有从业者。'
+                        ? t('报道中的经营行为不等于已核实收入、利润或可持续性，也不代表所有从业者。')
                         : entry.evidenceScope === 'market'
-                          ? '同类商品存在或页面标价不代表效果、销量、实际成交价或商家利润。'
-                          : '这是机制性描述，不代表真实商家已实施或已盈利。'}
+                          ? t('同类商品存在或页面标价不代表效果、销量、实际成交价或商家利润。')
+                          : t('这是机制性描述，不代表真实商家已实施或已盈利。')}
                   </div>
                 </div>
               )
@@ -246,7 +250,7 @@ function EntityDossier({
 
         {relatedContrasts.length > 0 ? (
           <>
-            <h4 className="sub-title">与相近概念的区别</h4>
+            <h4 className="sub-title">{t('与相近概念的区别')}</h4>
             <div className="contrast-list">
               {relatedContrasts.map((contrast) => (
                 <div className="contrast-card" key={contrast.id}>
@@ -278,7 +282,7 @@ function EntityDossier({
         ) : null}
 
         <h4 className="sub-title">
-          关系 <span className="tag">{relations.length}</span>
+          {t('关系')} <span className="tag">{relations.length}</span>
         </h4>
         <div className="relation-list">
           {relations.map((rel, index) => {
@@ -308,7 +312,7 @@ function EntityDossier({
 
         {entity.source ? (
           <p className="rail-note" style={{ marginTop: 12 }}>
-            来源状态：{entity.source}
+            {t('来源状态：')}{entity.source}
           </p>
         ) : null}
       </div>
@@ -317,13 +321,14 @@ function EntityDossier({
 }
 
 function CompareView({ atlas, ids, dispatch }: { atlas: AtlasIndex; ids: string[]; dispatch: (a: AtlasAction) => void }) {
+  const t = useTr()
   const entities = ids.map((id) => atlas.entityById.get(id)).filter((e): e is Entity => Boolean(e))
   return (
     <div>
       <h4 className="sub-title">
-        节点对比
+        {t('节点对比')}
         <button className="link-btn" onClick={() => dispatch({ type: 'clearCompare' })}>
-          退出对比
+          {t('退出对比')}
         </button>
       </h4>
       <div className="compare-grid">
@@ -336,19 +341,19 @@ function CompareView({ atlas, ids, dispatch }: { atlas: AtlasIndex; ids: string[
             <dl className="field-grid">
               {e.profile?.whoPays ? (
                 <>
-                  <dt>谁在付费</dt>
+                  <dt>{t('谁在付费')}</dt>
                   <dd>{e.profile.whoPays}</dd>
                 </>
               ) : null}
               {e.profile?.pricing ? (
                 <>
-                  <dt>如何收费</dt>
+                  <dt>{t('如何收费')}</dt>
                   <dd>{e.profile.pricing}</dd>
                 </>
               ) : null}
               {e.profile?.economics ? (
                 <>
-                  <dt>经济性</dt>
+                  <dt>{t('经济性')}</dt>
                   <dd>{e.profile.economics}</dd>
                 </>
               ) : null}
@@ -361,6 +366,7 @@ function CompareView({ atlas, ids, dispatch }: { atlas: AtlasIndex; ids: string[
 }
 
 export function Dossier({ atlas, state, dispatch }: Props) {
+  const t = useTr()
   const entity = state.selectedId ? atlas.entityById.get(state.selectedId) : undefined
 
   if (state.compareIds.length >= 2) {
@@ -371,13 +377,13 @@ export function Dossier({ atlas, state, dispatch }: Props) {
     return (
       <div className="empty-hint">
         <p>
-          <strong>先点一个节点。</strong>
+          <strong>{t('先点一个节点。')}</strong>
         </p>
         <p>
-          这里是节点档案：它是什么、为什么存在、谁在付费、怎么收费、和谁有关系。左边选一条「问题探索路径」，地图会一步步带你走。
+          {t('这里是节点档案：它是什么、为什么存在、谁在付费、怎么收费、和谁有关系。左边选一条「问题探索路径」，地图会一步步带你走。')}
         </p>
         <p>
-          不知道怎么开始？试试这四个问题：一部短剧如何诞生？观众充的 100 元去哪了？免费观众为什么值钱？9.9 元工具包怎么赚钱？
+          {t('不知道怎么开始？试试这四个问题：一部短剧如何诞生？观众充的 100 元去哪了？免费观众为什么值钱？9.9 元工具包怎么赚钱？')}
         </p>
       </div>
     )

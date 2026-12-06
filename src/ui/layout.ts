@@ -1,6 +1,8 @@
 import type { AtlasIndex } from '../core/atlas'
 import { viewNodeIds } from '../core/atlas'
 import type { Entity, ViewDef } from '../core/types'
+import { getLocale } from '../i18n/locale'
+import { translate } from '../i18n/ui'
 
 export interface PlacedNode {
   id: string
@@ -128,8 +130,8 @@ function pipelineLayout(atlas: AtlasIndex, view: ViewDef): ViewLayoutResult {
 
   groups.push({
     id: 'band-pipeline',
-    label: '内容生产流水线',
-    hint: '从左到右的顺序只是常见做法，真实项目会反复返工',
+    label: translate(getLocale(), '内容生产流水线'),
+    hint: translate(getLocale(), '从左到右的顺序只是常见做法，真实项目会反复返工'),
     x: -pad / 2,
     y: -pad * 1.6,
     width: width + pad,
@@ -185,7 +187,7 @@ function radialLayout(atlas: AtlasIndex, view: ViewDef): ViewLayoutResult {
   nodes.push({ id: hubId, x: -NODE_W / 2, y: -NODE_H / 2, width: NODE_W, height: NODE_H })
   groups.push({
     id: 'band-hub',
-    label: '中心',
+    label: translate(getLocale(), '中心'),
     x: -NODE_W / 2 - 30,
     y: -NODE_H / 2 - 40,
     width: NODE_W + 60,
@@ -249,6 +251,6 @@ export function layoutView(atlas: AtlasIndex, view: ViewDef): ViewLayoutResult {
 export const NODE_SIZE = { width: NODE_W, height: NODE_H }
 
 export function entityLevelLabel(atlas: AtlasIndex, entity: Entity): string {
-  if (!entity.levelId) return '横切'
+  if (!entity.levelId) return translate(getLocale(), '横切')
   return atlas.levelById.get(entity.levelId)?.label ?? entity.levelId
 }

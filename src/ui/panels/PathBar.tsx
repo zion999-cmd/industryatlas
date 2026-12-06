@@ -1,5 +1,7 @@
 import type { AtlasIndex } from '../../core/atlas'
+import { entityName } from '../../core/atlas'
 import type { AtlasAction, AtlasState } from '../../core/state'
+import { useTr } from '../../i18n/ui'
 import { focusNode } from '../lib/navigate'
 
 interface Props {
@@ -9,6 +11,7 @@ interface Props {
 }
 
 export function PathBar({ atlas, state, dispatch }: Props) {
+  const t = useTr()
   const path = state.pathId ? atlas.pathById.get(state.pathId) : undefined
 
   if (path) {
@@ -16,7 +19,7 @@ export function PathBar({ atlas, state, dispatch }: Props) {
     const step = path.steps[index]
     return (
       <footer className="bottom-bar">
-        <span className="bottom-label">认知路径</span>
+        <span className="bottom-label">{t('认知路径')}</span>
         <div className="path-step">
           <span className="ps-index">
             {index + 1}/{path.steps.length}
@@ -36,7 +39,7 @@ export function PathBar({ atlas, state, dispatch }: Props) {
               focusNode(atlas, state, dispatch, path.steps[next].nodeId, { mode: 'local' })
             }}
           >
-            上一步
+            {t('上一步')}
           </button>
           <button
             className="ghost-btn"
@@ -47,10 +50,10 @@ export function PathBar({ atlas, state, dispatch }: Props) {
             }}
             data-testid="path-next"
           >
-            下一步
+            {t('下一步')}
           </button>
           <button className="ghost-btn" onClick={() => dispatch({ type: 'closePath' })}>
-            退出路径
+            {t('退出路径')}
           </button>
         </div>
       </footer>
@@ -59,10 +62,12 @@ export function PathBar({ atlas, state, dispatch }: Props) {
 
   return (
     <footer className="bottom-bar">
-      <span className="bottom-label">探索路径</span>
+      <span className="bottom-label">{t('探索路径')}</span>
       <div className="trail">
         {state.trail.length === 0 ? (
-          <span className="rail-note">还没有开始探索。点任意节点，或用左侧的「问题探索路径」开始。</span>
+          <span className="rail-note">
+            {t('还没有开始探索。点任意节点，或用左侧的「问题探索路径」开始。')}
+          </span>
         ) : (
           state.trail.map((entry, i) => (
             <span key={`${entry.nodeId}-${i}`} style={{ display: 'contents' }}>
@@ -74,14 +79,19 @@ export function PathBar({ atlas, state, dispatch }: Props) {
                   focusNode(atlas, state, dispatch, entry.nodeId, { quiet: true })
                 }}
               >
-                {entry.label}
+                {entityName(atlas, entry.nodeId)}
               </button>
             </span>
           ))
         )}
       </div>
-      <button className="ghost-btn" onClick={() => dispatch({ type: 'goBack' })} disabled={state.trail.length === 0} data-testid="trail-back">
-        返回
+      <button
+        className="ghost-btn"
+        onClick={() => dispatch({ type: 'goBack' })}
+        disabled={state.trail.length === 0}
+        data-testid="trail-back"
+      >
+        {t('返回')}
       </button>
     </footer>
   )

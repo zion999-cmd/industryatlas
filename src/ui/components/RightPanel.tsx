@@ -3,6 +3,7 @@ import { entityName } from '../../core/atlas'
 import type { AtlasAction, AtlasState } from '../../core/state'
 import { Copilot } from '../panels/Copilot'
 import { Dossier } from '../panels/Dossier'
+import { useTr } from '../../i18n/ui'
 
 interface Props {
   atlas: AtlasIndex
@@ -11,6 +12,7 @@ interface Props {
 }
 
 export function RightPanel({ atlas, state, dispatch }: Props) {
+  const t = useTr()
   const selectedName = state.selectedId ? entityName(atlas, state.selectedId) : null
 
   return (
@@ -21,14 +23,14 @@ export function RightPanel({ atlas, state, dispatch }: Props) {
           onClick={() => dispatch({ type: 'setTab', tab: 'dossier' })}
           data-testid="tab-dossier"
         >
-          节点档案{selectedName ? ` · ${selectedName}` : ''}
+          {t('节点档案')}{selectedName ? ` · ${selectedName}` : ''}
         </button>
         <button
           className={`right-tab ${state.tab === 'copilot' ? 'active' : ''}`}
           onClick={() => dispatch({ type: 'setTab', tab: 'copilot' })}
           data-testid="tab-copilot"
         >
-          AI Copilot
+          {t('AI Copilot')}
         </button>
       </div>
       {/*

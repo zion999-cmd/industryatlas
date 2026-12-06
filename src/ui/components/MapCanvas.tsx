@@ -14,6 +14,8 @@ import {
 import '@xyflow/react/dist/style.css'
 import type { AtlasIndex } from '../../core/atlas'
 import { entityName, neighborClosure } from '../../core/atlas'
+import { getLocale } from '../../i18n/locale'
+import { translate } from '../../i18n/ui'
 import type { AtlasAction, AtlasState, ZoomTier } from '../../core/state'
 import type { EntityId } from '../../core/types'
 import { buildMapModel, pipelineOrder } from './mapModel'
@@ -112,7 +114,7 @@ function MapInner({ atlas, view, state, dispatch, onOpenDossier }: Props) {
           entity,
           color: cluster?.color ?? '#64748b',
           typeGlyph: typeMeta?.glyph ?? '·',
-          levelLabel: entity.levelId ?? '横切',
+          levelLabel: entity.levelId ?? translate(getLocale(), '横切'),
           isSelected: p.id === focusId,
           isNeighbor: neighborSet.has(p.id),
           isHighlight: highlightSet.has(p.id) && p.id !== focusId,

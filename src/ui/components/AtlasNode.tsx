@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import { Handle, Position, type NodeProps, type Node } from '@xyflow/react'
 import type { Entity } from '../../core/types'
+import { useTr } from '../../i18n/ui'
 
 export interface AtlasNodeData extends Record<string, unknown> {
   entity: Entity
@@ -18,6 +19,7 @@ export interface AtlasNodeData extends Record<string, unknown> {
 export type AtlasFlowNode = Node<AtlasNodeData, 'atlas'>
 
 function AtlasNodeInner({ data }: NodeProps<AtlasFlowNode>) {
+  const t = useTr()
   const { entity, color, typeGlyph, levelLabel, isSelected, isNeighbor, isHighlight, isDim, step, isExtra } = data
   const classes = [
     'atlas-node',
@@ -37,10 +39,10 @@ function AtlasNodeInner({ data }: NodeProps<AtlasFlowNode>) {
         <span className="n-glyph">{typeGlyph}</span>
         <span>{levelLabel}</span>
         {step ? <span className="n-step">#{step}</span> : null}
-        {isExtra ? <span className="n-extra">视角外</span> : null}
+        {isExtra ? <span className="n-extra">{t('视角外')}</span> : null}
         {entity.certainty === 'assumption' || entity.certainty === 'case_parameter' ? (
-          <span className="n-badge" title="演示参数，不是行业数据">
-            假设
+          <span className="n-badge" title={t('演示参数，不是行业数据')}>
+            {t('假设')}
           </span>
         ) : null}
       </span>

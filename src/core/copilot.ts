@@ -1,5 +1,7 @@
 import type { AtlasIndex } from './atlas'
 import { cachedViewNodeIds, entityName, pickViewForNode, viewContains } from './atlas'
+import type { Locale } from '../i18n/locale'
+import { translate } from '../i18n/ui'
 import { atlasReducer, type AtlasAction, type AtlasState } from './state'
 import { buildKnowledgeBrief } from './retrieval'
 import type { EntityId, PathId, ViewId } from './types'
@@ -36,9 +38,14 @@ const isStringArray = (v: unknown): v is string[] =>
  * 客户端校验：拒绝未知节点、未知视图、未知路径与非法参数。
  * 校验通过的 op 才会被应用到地图状态。
  */
-export function validateOp(atlas: AtlasIndex, raw: unknown): OpValidation {
+export function validateOp(
+  atlas: AtlasIndex,
+  raw: unknown,
+  locale: Locale = 'zh-CN',
+): OpValidation {
+  const tr = (zh: string, params?: Record<string, string | number>) => translate(locale, zh, params)
   if (!raw || typeof raw !== 'object') {
-    return { ok: false, reason: '操作必须是一个对象', raw }
+    return { ok: false, reason: tr('操作必须是一个对象'), raw }
   }
   const op = (raw as Record<string, unknown>).op
   const nodeIdsIn = (value: unknown): EntityId[] | null => {
@@ -49,97 +56,91 @@ export function validateOp(atlas: AtlasIndex, raw: unknown): OpValidation {
   switch (op) {
     case 'focus_node': {
       const nodeId = (raw as Record<string, unknown>).nodeId
-      if (typeof nodeId !== 'string') return { ok: false, reason: 'focus_node 需要 nodeId', raw }
+      if (typeof nodeId !== 'string') return { ok: false, reason: tr('focus_node 需要 nodeId'), raw }
       if (!atlas.entityById.has(nodeId)) {
-        return { ok: false, reason: `未知节点：${nodeId}`, raw }
+        return { ok: false, reason: tr('未知节点：{id}', { id: nodeId }), raw }
       }
       return {
         ok: true,
         op: { op: 'focus_node', nodeId },
-        description: `定位到「${entityName(atlas, nodeId)}」`,
+        description: tr('定位到「{name}」', { name: entityName(atlas, nodeId) }),
       }
     }
     case 'highlight_nodes': {
       const ids = nodeIdsIn((raw as Record<string, unknown>).nodeIds)
-      if (!ids) return { ok: false, reason: 'highlight_nodes 需要非空 nodeIds 数组', raw }
+      if (!ids) return { ok: false, reason: tr('highlight_nodes 需要非空 nodeIds 数组'), raw }
       if (ids.length > MAX_HIGHLIGHT) {
-        return { ok: false, reason: `一次最多高亮 ${MAX_HIGHLIGHT} 个节点`, raw }
+        return { ok: false, reason: tr('一次最多高亮 {max} 个节点', { max: MAX_HIGHLIGHT }), raw }
       }
       const unknown = ids.filter((id) => !atlas.entityById.has(id))
-      if (unknown.length > 0) return { ok: false, reason: `未知节点：${unknown.join(', ')}`, raw }
+      if (unknown.length > 0) return { ok: false, reason: tr('未知节点：{ids}', { ids: unknown.join(', ') }), raw }
       const label = (raw as Record<string, unknown>).label
       if (label !== undefined && typeof label !== 'string') {
-        return { ok: false, reason: 'label 必须是字符串', raw }
+        return { ok: false, reason: tr('label 必须是字符串'), raw }
       }
       return {
         ok: true,
         op: { op: 'highlight_nodes', nodeIds: ids, label },
-        description: `高亮 ${ids.length} 个节点`,
+        description: tr('高亮 {count} 个节点', { count: ids.length }),
       }
     }
     case 'expand_neighbors': {
       const nodeId = (raw as Record<string, unknown>).nodeId
-      if (typeof nodeId !== 'string') return { ok: false, reason: 'expand_neighbors 需要 nodeId', raw }
+      if (typeof nodeId !== 'string') return { ok: false, reason: tr('expand_neighbors 需要 nodeId'), raw }
       if (!atlas.entityById.has(nodeId)) {
-        return { ok: false, reason: `未知节点：${nodeId}`, raw }
+        return { ok: false, reason: tr('未知节点：{id}', { id: nodeId }), raw }
       }
       const rawDepth = (raw as Record<string, unknown>).depth
       const depth = rawDepth === undefined ? 1 : rawDepth
       if (depth !== 1 && depth !== 2) {
-        return { ok: false, reason: 'depth 只能是 1 或 2', raw }
+        return { ok: false, reason: tr('depth 只能是 1 或 2'), raw }
       }
       return {
         ok: true,
         op: { op: 'expand_neighbors', nodeId, depth: depth as number },
-        description: `展开「${entityName(atlas, nodeId)}」的 ${depth} 层邻居`,
+        description: tr('展开「{name}」的 {depth} 层邻居', { name: entityName(atlas, nodeId), depth }),
       }
     }
     case 'switch_view': {
       const viewId = (raw as Record<string, unknown>).viewId
-      if (typeof viewId !== 'string') return { ok: false, reason: 'switch_view 需要 viewId', raw }
+      if (typeof viewId !== 'string') return { ok: false, reason: tr('switch_view 需要 viewId'), raw }
       const view = atlas.viewById.get(viewId)
-      if (!view) return { ok: false, reason: `未知视角：${viewId}`, raw }
+      if (!view) return { ok: false, reason: tr('未知视角：{id}', { id: viewId }), raw }
       return {
         ok: true,
         op: { op: 'switch_view', viewId },
-        description: `切换到「${view.name}」视角`,
+        description: tr('切换到「{view}」视角', { view: view.name }),
       }
     }
     case 'show_path': {
       const pathId = (raw as Record<string, unknown>).pathId
-      if (typeof pathId !== 'string') return { ok: false, reason: 'show_path 需要 pathId', raw }
+      if (typeof pathId !== 'string') return { ok: false, reason: tr('show_path 需要 pathId'), raw }
       const path = atlas.pathById.get(pathId)
-      if (!path) return { ok: false, reason: `未知认知路径：${pathId}`, raw }
+      if (!path) return { ok: false, reason: tr('未知认知路径：{id}', { id: pathId }), raw }
       return {
         ok: true,
         op: { op: 'show_path', pathId },
-        description: `打开路径「${path.title}」`,
+        description: tr('打开路径「{title}」', { title: path.title }),
       }
     }
     case 'compare_nodes': {
       const ids = nodeIdsIn((raw as Record<string, unknown>).nodeIds)
-      if (!ids) return { ok: false, reason: 'compare_nodes 需要非空 nodeIds 数组', raw }
-      if (ids.length < 2) return { ok: false, reason: 'compare_nodes 至少需要 2 个节点', raw }
+      if (!ids) return { ok: false, reason: tr('compare_nodes 需要非空 nodeIds 数组'), raw }
+      if (ids.length < 2) return { ok: false, reason: tr('compare_nodes 至少需要 2 个节点'), raw }
       if (ids.length > MAX_COMPARE) {
-        return { ok: false, reason: `一次最多比较 ${MAX_COMPARE} 个节点`, raw }
+        return { ok: false, reason: tr('一次最多比较 {max} 个节点', { max: MAX_COMPARE }), raw }
       }
       const unknown = ids.filter((id) => !atlas.entityById.has(id))
-      if (unknown.length > 0) return { ok: false, reason: `未知节点：${unknown.join(', ')}`, raw }
+      if (unknown.length > 0) return { ok: false, reason: tr('未知节点：{ids}', { ids: unknown.join(', ') }), raw }
       return {
         ok: true,
         op: { op: 'compare_nodes', nodeIds: ids },
-        description: `对比 ${ids.map((id) => entityName(atlas, id)).join(' / ')}`,
+        description: tr('对比 {names}', { names: ids.map((id) => entityName(atlas, id)).join(' / ') }),
       }
     }
     default:
-      return { ok: false, reason: `未知操作：${String(op)}`, raw }
+      return { ok: false, reason: tr('未知操作：{op}', { op: String(op) }), raw }
   }
-}
-
-export interface AppliedOps {
-  state: AtlasState
-  applied: string[]
-  rejected: string[]
 }
 
 export interface OpActions {
@@ -153,7 +154,13 @@ export interface OpActions {
  * 需要当前状态：Copilot 聚焦的节点若不在当前视角，会自动切到覆盖它的视角，
  * 保证「档案变了，地图也能定位」。
  */
-export function opsToActions(atlas: AtlasIndex, state: AtlasState, ops: CopilotOp[]): OpActions {
+export function opsToActions(
+  atlas: AtlasIndex,
+  state: AtlasState,
+  ops: CopilotOp[],
+  locale: Locale = 'zh-CN',
+): OpActions {
+  const tr = (zh: string, params?: Record<string, string | number>) => translate(locale, zh, params)
   const actions: AtlasAction[] = []
   const applied: string[] = []
   const rejected: string[] = []
@@ -161,8 +168,8 @@ export function opsToActions(atlas: AtlasIndex, state: AtlasState, ops: CopilotO
   const inView = (nodeId: string) => viewContains(atlas, state.viewId, nodeId)
   const switchTo = (viewId: string, reason: string) => {
     actions.push({ type: 'switchView', viewId })
-    actions.push({ type: 'notice', message: `已切到「${viewName(viewId)}」视角：${reason}。` })
-    applied.push(`切到「${viewName(viewId)}」视角`)
+    actions.push({ type: 'notice', message: tr('已切到「{view}」视角：{reason}。', { view: viewName(viewId), reason }) })
+    applied.push(tr('切到「{view}」视角', { view: viewName(viewId) }))
   }
 
   for (const op of ops) {
@@ -170,15 +177,15 @@ export function opsToActions(atlas: AtlasIndex, state: AtlasState, ops: CopilotO
       case 'focus_node': {
         const entity = atlas.entityById.get(op.nodeId)
         if (!entity) {
-          rejected.push(`未知节点 ${op.nodeId}`)
+          rejected.push(tr('未知节点：{id}', { id: op.nodeId }))
           continue
         }
         if (!inView(op.nodeId)) {
           const target = pickViewForNode(atlas, op.nodeId, state.viewId)
-          if (target) switchTo(target, `「${entity.name}」不在当前视角`)
+          if (target) switchTo(target, tr('「{name}」不在当前视角', { name: entity.name }))
         }
         actions.push({ type: 'select', nodeId: op.nodeId, label: entity.name, keepTab: true })
-        applied.push(`定位「${entity.name}」`)
+        applied.push(tr('定位「{name}」', { name: entity.name }))
         break
       }
       case 'highlight_nodes': {
@@ -194,52 +201,52 @@ export function opsToActions(atlas: AtlasIndex, state: AtlasState, ops: CopilotO
               best = view.id
             }
           }
-          if (best) switchTo(best, '部分高亮节点不在当前视角')
+          if (best) switchTo(best, tr('部分高亮节点不在当前视角'))
         }
         actions.push({ type: 'highlight', nodeIds: op.nodeIds, label: op.label ?? null })
-        applied.push(`高亮 ${op.nodeIds.length} 个节点`)
+        applied.push(tr('高亮 {n} 个节点', { n: op.nodeIds.length }))
         break
       }
       case 'expand_neighbors': {
         if (!inView(op.nodeId)) {
           const target = pickViewForNode(atlas, op.nodeId, state.viewId)
-          if (target) switchTo(target, `展开「${entityName(atlas, op.nodeId)}」需要它所在的视角`)
+          if (target) switchTo(target, tr('展开「{name}」需要它所在的视角', { name: entityName(atlas, op.nodeId) }))
         }
         actions.push({ type: 'select', nodeId: op.nodeId, label: entityName(atlas, op.nodeId), keepTab: true })
         actions.push({ type: 'expandNeighbors', nodeId: op.nodeId, depth: op.depth ?? 1 })
-        applied.push(`展开「${entityName(atlas, op.nodeId)}」的 ${op.depth ?? 1} 层邻居`)
+        applied.push(tr('展开「{name}」的 {depth} 层邻居', { name: entityName(atlas, op.nodeId), depth: op.depth ?? 1 }))
         break
       }
       case 'switch_view': {
         const view = atlas.viewById.get(op.viewId)
         if (!view) {
-          rejected.push(`未知视角 ${op.viewId}`)
+          rejected.push(tr('未知视角：{id}', { id: op.viewId }))
           continue
         }
         actions.push({ type: 'switchView', viewId: op.viewId })
-        applied.push(`切到「${view.name}」视角`)
+        applied.push(tr('切到「{view}」视角', { view: view.name }))
         break
       }
       case 'show_path': {
         const path = atlas.pathById.get(op.pathId)
         if (!path) {
-          rejected.push(`未知路径 ${op.pathId}`)
+          rejected.push(tr('未知认知路径：{id}', { id: op.pathId }))
           continue
         }
         if (path.viewId) actions.push({ type: 'switchView', viewId: path.viewId })
         actions.push({ type: 'showPath', pathId: op.pathId })
         actions.push({ type: 'select', nodeId: path.steps[0].nodeId, label: path.title, keepTab: true })
-        applied.push(`打开「${path.title}」`)
+        applied.push(tr('打开「{title}」', { title: path.title }))
         break
       }
       case 'compare_nodes': {
         actions.push({ type: 'compare', nodeIds: op.nodeIds })
-        actions.push({ type: 'highlight', nodeIds: op.nodeIds, label: '对比中的节点' })
-        applied.push(`对比 ${op.nodeIds.length} 个节点`)
+        actions.push({ type: 'highlight', nodeIds: op.nodeIds, label: tr('对比中的节点') })
+        applied.push(tr('对比 {n} 个节点', { n: op.nodeIds.length }))
         break
       }
       default:
-        rejected.push(`未知操作 ${(op as { op: string }).op}`)
+        rejected.push(tr('未知操作：{op}', { op: (op as { op: string }).op }))
     }
   }
 
@@ -251,8 +258,9 @@ export function applyOps(
   atlas: AtlasIndex,
   state: AtlasState,
   ops: CopilotOp[],
+  locale: Locale = 'zh-CN',
 ): { state: AtlasState; applied: string[]; rejected: string[] } {
-  const { actions, applied, rejected } = opsToActions(atlas, state, ops)
+  const { actions, applied, rejected } = opsToActions(atlas, state, ops, locale)
   return { state: actions.reduce(atlasReducer, state), applied, rejected }
 }
 
@@ -293,7 +301,12 @@ export function parseCopilotReply(text: string): { reply: string; ops: unknown[]
 }
 
 /** 构造给模型的系统提示：知识简报 + 上下文 + 操作契约。 */
-export function buildSystemPrompt(atlas: AtlasIndex, state: AtlasState, question = ''): string {
+export function buildSystemPrompt(
+  atlas: AtlasIndex,
+  state: AtlasState,
+  question = '',
+  locale: Locale = 'zh-CN',
+): string {
   const { meta } = atlas.domain
   const levels = meta.levels.map((l) => `${l.id}=${l.label}`).join('；')
   const views = atlas.domain.views.map((v) => `${v.id}=${v.name}`).join('；')
@@ -302,19 +315,72 @@ export function buildSystemPrompt(atlas: AtlasIndex, state: AtlasState, question
   // 目录按层级压缩成一行，只为让操作能引用到合法 id
   const byLevel = new Map<string, string[]>()
   for (const e of atlas.domain.entities) {
-    const key = e.levelId ?? '横切'
+    const key = e.levelId ?? (locale === 'en' ? 'Cross-cutting' : '横切')
     if (!byLevel.has(key)) byLevel.set(key, [])
     byLevel.get(key)!.push(`${e.id}=${e.name}`)
   }
   const catalog = [...byLevel.entries()].map(([level, items]) => `${level}: ${items.join('、')}`).join('\n')
 
   const selected = state.selectedId ? atlas.entityById.get(state.selectedId) : undefined
-  const trail = state.trail.map((t) => t.label).slice(-6).join(' → ') || '（无）'
+  const trail =
+    state.trail
+      .map((entry) => atlas.entityById.get(entry.nodeId)?.name ?? entry.label)
+      .slice(-6)
+      .join(' → ') || (locale === 'en' ? 'none' : '（无）')
   const path = state.pathId ? atlas.pathById.get(state.pathId) : undefined
   const step = path ? path.steps[state.pathStepIndex] : undefined
 
   // 与问题相关的完整档案（本地轻量检索，不依赖向量库或外部服务）
-  const brief = question ? buildKnowledgeBrief(atlas, state, question) : null
+  const brief = question ? buildKnowledgeBrief(atlas, state, question, {}, locale) : null
+
+  if (locale === 'en') {
+    return `You are the AI Copilot inside Industry Atlas, a cognitive map of the China short-drama and AI content production industry. Your audience is complete beginners.
+
+Your job: explain this industry in the simplest English; when useful, drive the map with the structured operations below.
+Stay an independent observer: do not sell courses, tools, or investment advice.
+
+[Domain] ${meta.name} / ${meta.en}
+[Levels] ${levels}
+[Views] ${views}
+[Guided paths] ${paths}
+
+[Current context]
+View: ${state.viewId}
+Selected node: ${selected ? `${selected.name} (${selected.id})` : 'none'}
+Highlighted: ${state.highlightIds.join(', ') || 'none'}
+Trail: ${trail}
+${path ? `Current path: ${path.title} (step ${state.pathStepIndex + 1}/${path.steps.length}) — ${step?.question ?? ''}` : ''}
+
+[Knowledge brief] (structured data from the local knowledge base; trust level is given per item)
+${brief?.text || '(No relevant dossier was retrieved. Answer only in general terms and say the knowledge base does not cover it.)'}
+
+[Answering rules]
+1. Answer in 2-4 plain sentences first, then 2-6 bullet points; use analogies when helpful.
+2. Clearly separate three kinds of information:
+   - from the knowledge base: cite node names and facts in the brief;
+   - reasonable inference: say it is inferred from the mechanism;
+   - unknown / unverified: say you do not know or that the knowledge base does not cover it.
+3. Numbers marked as "demonstration assumption" or "case parameter" must be described as assumed parameters, never as industry data.
+4. Do not invent platform policies, market sizes, or numbers that were not provided.
+5. At most 3 map operations; nodeId must come from the catalog below. Never invent ids.
+6. With no node selected, still perform cross-node analysis from the brief instead of asking the user to select a node.
+7. Answer in English by default. If the user explicitly asks for another language, follow the user, but keep the map UI language unchanged.
+
+[Operation contract]
+{"op":"focus_node","nodeId":"..."}
+{"op":"highlight_nodes","nodeIds":["...","..."],"label":"note"}
+{"op":"expand_neighbors","nodeId":"...","depth":1|2}
+{"op":"switch_view","viewId":"..."}
+{"op":"show_path","pathId":"..."}
+{"op":"compare_nodes","nodeIds":["...","..."]}
+
+[Output format] Return a single JSON object and nothing else:
+{"reply":"<markdown answer>","ops":[{...}]}
+Use "ops":[] when the map does not need to change.
+
+[Catalog] id=name (compressed by level)
+${catalog}`
+  }
 
   return `你是 Industry Atlas（产业认知地图）里的 AI Copilot，服务对象是完全不懂短剧与 AI 内容产业的新人。
 
@@ -363,7 +429,11 @@ ${brief?.text || '（本次没有检索到相关档案，请只做通用解释�
 ${catalog}`
 }
 
-export function buildUserPrompt(question: string, state: AtlasState): string {
+export function buildUserPrompt(question: string, state: AtlasState, locale: Locale = 'zh-CN'): string {
+  if (locale === 'en') {
+    return `[User question] ${question}
+[Context] view=${state.viewId}; selected=${state.selectedId ?? 'none'}; highlighted=${state.highlightIds.join(',') || 'none'}`
+  }
   return `【用户问题】${question}
 【当前上下文】视角=${state.viewId}；选中=${state.selectedId ?? '无'}；高亮=${state.highlightIds.join(',') || '无'}`
 }

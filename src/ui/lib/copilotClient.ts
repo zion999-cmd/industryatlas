@@ -1,6 +1,8 @@
 import { buildSystemPrompt, buildUserPrompt } from '../../core/copilot'
 import type { AtlasIndex } from '../../core/atlas'
 import type { AtlasState } from '../../core/state'
+import { getLocale, type Locale } from '../../i18n/locale'
+import { translate } from '../../i18n/ui'
 
 export interface CopilotConfig {
   baseUrl: string
@@ -102,11 +104,12 @@ export async function askModel(
   question: string,
   history: { role: 'user' | 'assistant'; content: string }[],
   config: CopilotConfig,
+  locale: Locale = 'zh-CN',
 ): Promise<AskResult> {
   const messages = [
-    { role: 'system' as const, content: buildSystemPrompt(atlas, state, question) },
+    { role: 'system' as const, content: buildSystemPrompt(atlas, state, question, locale) },
     ...history.slice(-6),
-    { role: 'user' as const, content: buildUserPrompt(question, state) },
+    { role: 'user' as const, content: buildUserPrompt(question, state, locale) },
   ]
 
   // 用户自带凭证 → 只用自己的地址；否则交给服务端配置（服务端凭证只发服务端地址）
@@ -121,17 +124,25 @@ export async function askModel(
       body: JSON.stringify({ messages, config: requestConfig }),
     })
     if (!res.ok) {
-      const data = await res.json().catch(() => ({}))
+      const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string }
+      const locale = getLocale()
+      const known: Record<string, string> = {
+        upstream_unreachable: '无法连接模型服务，请检查地址与网络',
+        upstream_timeout: '模型服务响应超时',
+        missing_credentials: '未配置模型服务凭证：请在 Copilot 设置里填写，或设置服务端环境变量 ATLAS_API_KEY。',
+        config_conflict: '服务端凭证只能用于服务端配置的模型地址；如需自定义地址，请同时填写你自己的 API Key。',
+      }
+      const key = data.error ? known[data.error] : undefined
       return {
         ok: false,
         status: res.status,
-        error: data.message || data.error || `请求失败（${res.status}）`,
+        error: key ? translate(locale, key) : data.message || translate(locale, '请求失败（{status}）', { status: res.status }),
       }
     }
     const data = (await res.json()) as { content?: string }
     return { ok: true, content: data.content ?? '' }
   } catch (error) {
-    return { ok: false, error: `无法连接本地代理：${(error as Error).message}` }
+    return { ok: false, error: translate(getLocale(), '无法连接本地代理：{error}', { error: (error as Error).message }) }
   }
 }
 

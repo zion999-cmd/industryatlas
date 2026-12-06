@@ -3,6 +3,8 @@ import { cachedViewNodeIds, neighborClosure } from '../../core/atlas'
 import type { AtlasState } from '../../core/state'
 import type { EntityId, ViewDef } from '../../core/types'
 import { layoutView, type GroupBox, type PlacedNode } from '../layout'
+import { getLocale } from '../../i18n/locale'
+import { translate } from '../../i18n/ui'
 
 export interface MapNodePlacement extends PlacedNode {
   /** 不在当前视角里、为了「能看见」而临时展开出来的节点 */
@@ -145,8 +147,8 @@ export function buildMapModel(atlas: AtlasIndex, view: ViewDef, state: AtlasStat
     if (laneExtras.length > 0) {
       groups.push({
         id: 'band-extras',
-        label: '视角外的节点',
-        hint: '为了让你能看见，临时展开在这里',
+        label: translate(getLocale(), '视角外的节点'),
+        hint: translate(getLocale(), '为了让你能看见，临时展开在这里'),
         x: -20,
         y: maxBaseY + 108,
         width: laneExtras.length * 178 + 40,

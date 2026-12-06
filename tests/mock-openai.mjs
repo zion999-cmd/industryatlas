@@ -23,6 +23,8 @@ function replyFor(question, system = '') {
       market: system.includes('交易市场'),
       productCatalog: system.includes('商品目录：P'),
       productEvidence: system.includes('市场样本：OBS'),
+      enPrompt: system.includes('You are the AI Copilot'),
+      enBrief: system.includes('Plain:'),
     }
     return {
       reply: `PROBE ${JSON.stringify(probe)}`,

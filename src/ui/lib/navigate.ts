@@ -2,6 +2,8 @@ import type { AtlasIndex } from '../../core/atlas'
 import { cachedViewNodeIds, entityName, pickViewForNode, viewContains } from '../../core/atlas'
 import type { AtlasAction, AtlasState } from '../../core/state'
 import type { EntityId, ViewId } from '../../core/types'
+import { getLocale } from '../../i18n/locale'
+import { translate } from '../../i18n/ui'
 
 type Dispatch = (action: AtlasAction) => void
 
@@ -26,7 +28,10 @@ export function focusNode(
     // 认知路径模式：不离开当前视角，把目标节点就地展开显示
     dispatch({ type: 'select', nodeId, label: name, keepTab: options.keepTab })
     if (!options.quiet) {
-      dispatch({ type: 'notice', message: `「${name}」不在当前视角，已在图上就地展开。` })
+      dispatch({
+        type: 'notice',
+        message: translate(getLocale(), '「{name}」不在当前视角，已在图上就地展开。', { name }),
+      })
     }
     return
   }
@@ -43,7 +48,13 @@ export function focusNode(
     dispatch({ type: 'select', nodeId, label: name, keepTab: options.keepTab })
     if (!options.quiet) {
       const viewName = atlas.viewById.get(targetViewId)?.name ?? targetViewId
-      dispatch({ type: 'notice', message: `已切到「${viewName}」视角，因为「${name}」不在当前视角里。` })
+      dispatch({
+        type: 'notice',
+        message: translate(getLocale(), '已切到「{view}」视角，因为「{name}」不在当前视角里。', {
+          view: viewName,
+          name,
+        }),
+      })
     }
     return
   }
@@ -51,7 +62,10 @@ export function focusNode(
   dispatch({ type: 'select', nodeId, label: name, keepTab: options.keepTab })
   dispatch({ type: 'expandNeighbors', nodeId, depth: 1 })
   if (!options.quiet) {
-    dispatch({ type: 'notice', message: `「${name}」没有归属视角，已在地图上就地展开。` })
+    dispatch({
+    type: 'notice',
+    message: translate(getLocale(), '「{name}」没有归属视角，已在地图上就地展开。', { name }),
+  })
   }
 }
 
@@ -84,7 +98,10 @@ export function highlightNodes(
   if (bestView && bestView !== state.viewId) {
     dispatch({ type: 'switchView', viewId: bestView })
     const viewName = atlas.viewById.get(bestView)?.name ?? bestView
-    dispatch({ type: 'notice', message: `已切到「${viewName}」视角以显示要高亮的节点。` })
+    dispatch({
+      type: 'notice',
+      message: translate(getLocale(), '已切到「{view}」视角以显示要高亮的节点。', { view: viewName }),
+    })
   }
   dispatch({ type: 'highlight', nodeIds, label: label ?? null })
 }
