@@ -185,8 +185,54 @@ select:focus {
 /* ── 主体三栏 ─────────────────────────────────── */
 .workbench {
   display: grid;
-  grid-template-columns: 236px minmax(0, 1fr) 396px;
+  grid-template-columns: 236px minmax(0, 1fr) 6px var(--right-panel-width, 396px);
   min-height: 0;
+}
+
+/* ── 右侧面板分隔条 ───────────────────────────── */
+.panel-resizer {
+  position: relative;
+  cursor: col-resize;
+  background: var(--bg-2);
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  touch-action: none;
+  user-select: none;
+}
+.panel-resizer::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  transition: background 120ms ease;
+}
+.panel-resizer:hover::before,
+.panel-resizer.dragging::before {
+  background: rgba(94, 234, 212, 0.08);
+}
+.panel-resizer-grip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2px;
+  height: 38px;
+  transform: translate(-50%, -50%);
+  border-radius: 2px;
+  background: #2b3f52;
+  transition: background 120ms ease, height 120ms ease;
+}
+.panel-resizer:hover .panel-resizer-grip,
+.panel-resizer.dragging .panel-resizer-grip {
+  background: var(--accent);
+  height: 64px;
+}
+body.resizing-panel {
+  cursor: col-resize;
+  user-select: none;
+}
+body.resizing-panel .map-wrap,
+body.resizing-panel .right {
+  pointer-events: none;
 }
 
 .rail {
@@ -502,7 +548,7 @@ select:focus {
 
 /* ── 右侧面板 ─────────────────────────────────── */
 .right {
-  border-left: 1px solid var(--line);
+  min-width: 0;
   background: var(--panel);
   display: grid;
   grid-template-rows: 42px minmax(0, 1fr);

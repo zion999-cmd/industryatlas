@@ -239,5 +239,7 @@
  "在地图上展开本组": "Expand this group on the map",
  "{label}：当前视角纳入 {visible} / 该层知识总数 {total}。点击展开或收起该层。": "{label}: {visible} included in this view / {total} total in this layer. Click to expand or collapse.",
  "视角展示 {visible} / 知识总数 {total}": "{visible} in view / {total} total",
- "数字是「当前视角纳入 / 该层知识总数」，不是肉眼可见数量（缩小会隐藏非锚点）。点 L0–L4 展开或收起整层；X 横切体系按分组浏览。": "Numbers mean \"included in this view / total knowledge in this layer\", not what is visible at the current zoom (zooming out hides non-anchor nodes). Click L0–L4 to expand or collapse a layer; browse cross-cutting X by group."
+ "数字是「当前视角纳入 / 该层知识总数」，不是肉眼可见数量（缩小会隐藏非锚点）。点 L0–L4 展开或收起整层；X 横切体系按分组浏览。": "Numbers mean \"included in this view / total knowledge in this layer\", not what is visible at the current zoom (zooming out hides non-anchor nodes). Click L0–L4 to expand or collapse a layer; browse cross-cutting X by group.",
+ "调整右侧面板宽度": "Resize the right panel",
+ "拖动调整右侧面板宽度，双击恢复默认": "Drag to resize the right panel; double-click to restore the default width"
 }

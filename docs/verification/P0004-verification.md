@@ -78,7 +78,30 @@ npm run build        → ✓
 - 层级展开状态不写入 URL，也不跨浏览器会话持久化（与选择/视角一致）。
 - 未做移动端适配；窄屏下左侧导航与地图控件仍按桌面布局。
 
-## 6. 新克隆验证
+## 6. 右侧面板宽度可调（同分支 UI 局部优化）
+
+| 验收项 | 结果 |
+|---|---|
+| 默认宽度 | 396px（与优化前一致） |
+| 拖动 | Pointer Events；向左拖变宽，地图实时收缩 |
+| 宽度上下限 | ≥280px；≤工作区 60%；地图至少 320px |
+| 双击 | 恢复 396px（窗口过窄时按约束恢复） |
+| 持久化 | 写入 `localStorage.industry-atlas.right-panel-width`，刷新后恢复 |
+| 共享宽度 | 档案 / Copilot 共用；Tab、语言、视角切换不重置 |
+| 拖动安全 | `pointer capture` + `body.resizing-panel`：不可选文本、地图不响应指针；viewport transform 不变 |
+| 窄窗口 | 1000px → 面板 ≤438、地图 ≥320；900px → 面板 ≤338、地图 ≥320 |
+| 双语 | 分隔条 aria-label/title 中英文 |
+
+新增测试：
+
+- `tests/unit/panel-width.test.ts`（5 项）：默认值、最小/最大、60%、地图 320px、窄窗优先最小宽度。
+- `tests/e2e/panel-resize.spec.ts`（4 项）：拖动/自适应/视口不变；上下限与双击；刷新/Tab/语言保持；窗口缩小。
+
+截图：`docs/screenshots/p0004-07-panel-resized.png`。
+
+复测：`tsc` 0 error；`vitest` 135 passed；`playwright` 56 passed；`build` ✓。
+
+## 7. 新克隆验证
 
 在全新目录 clone `feat/p0004-level-exploration`（`95fc66b`）后执行：
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import shortDramaDomain from './domain'
 import { localizeDomain } from './i18n/domain'
 import { buildAtlasIndex } from './core/atlas'
@@ -8,12 +8,14 @@ import { LeftRail } from './ui/components/LeftRail'
 import { MapCanvas } from './ui/components/MapCanvas'
 import { RightPanel } from './ui/components/RightPanel'
 import { TopBar } from './ui/components/TopBar'
+import { PanelResizer } from './ui/components/PanelResizer'
 import { EconomicsDrawer } from './ui/panels/EconomicsDrawer'
 import { ContrastsDrawer } from './ui/panels/ContrastsDrawer'
 import { XBrowser } from './ui/panels/XBrowser'
 import { useLocale } from './i18n/locale'
 import { useTr } from './i18n/ui'
 import { PathBar } from './ui/panels/PathBar'
+import { clampPanelWidth, readPanelWidth, writePanelWidth } from './ui/lib/panelWidth'
 import './styles/app.css'
 
 export default function App() {
@@ -25,6 +27,8 @@ export default function App() {
   const [economicsOpen, setEconomicsOpen] = useState(false)
   const [contrastsOpen, setContrastsOpen] = useState(false)
   const [xBrowserOpen, setXBrowserOpen] = useState(false)
+  const [panelWidth, setPanelWidth] = useState(() => readPanelWidth())
+  const workbenchRef = useRef<HTMLDivElement>(null)
   const view = atlas.viewById.get(state.viewId) ?? atlas.domain.views[0]
 
   useEffect(() => {
@@ -48,6 +52,21 @@ export default function App() {
     return () => clearTimeout(timer)
   }, [state.notice])
 
+  // 窗口缩小时重新约束宽度，避免中央地图被挤坏
+  useEffect(() => {
+    const onResize = () => {
+      const width = workbenchRef.current?.clientWidth ?? window.innerWidth
+      setPanelWidth((current) => clampPanelWidth(current, width))
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  const commitPanelWidth = useCallback((next: number) => {
+    setPanelWidth(next)
+    writePanelWidth(next)
+  }, [])
+
   const openDossier = useCallback(() => {
     if (state.tab !== 'dossier') dispatch({ type: 'setTab', tab: 'dossier' })
   }, [state.tab])
@@ -63,7 +82,11 @@ export default function App() {
         zoomTier={state.zoomTier}
       />
 
-      <div className="workbench">
+      <div
+        className="workbench"
+        ref={workbenchRef}
+        style={{ ['--right-panel-width' as string]: `${panelWidth}px` }}
+      >
         <LeftRail
           atlas={atlas}
           state={state}
@@ -93,6 +116,13 @@ export default function App() {
             </div>
           ) : null}
         </main>
+
+        <PanelResizer
+          width={panelWidth}
+          workbenchRef={workbenchRef}
+          onChange={setPanelWidth}
+          onCommit={commitPanelWidth}
+        />
 
         <RightPanel atlas={atlas} state={state} dispatch={dispatch} />
       </div>
