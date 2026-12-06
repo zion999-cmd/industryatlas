@@ -31,6 +31,17 @@ function replyFor(question, system = '') {
       ops: [],
     }
   }
+  if (question.includes('too many ops')) {
+    return {
+      reply: 'Executing too many map operations on purpose.',
+      ops: [
+        { op: 'focus_node', nodeId: 'video-gen' },
+        { op: 'focus_node', nodeId: 'image-gen' },
+        { op: 'focus_node', nodeId: 'prompt' },
+        { op: 'focus_node', nodeId: 'script' },
+      ],
+    }
+  }
   if (question.includes('展开邻居')) {
     return {
       reply: '展开 workflow 的两层邻居，看看它的上下游到底有哪些。',

@@ -25,6 +25,13 @@ const EN_STOPWORDS = new Set(
     .filter(Boolean),
 )
 
+/** 知识库实际使用的短缩写（2–3 字符），不能按普通短词过滤。 */
+const SHORT_TERMS = new Set([
+  'ai', 'ip', 'ui', 'api', 'mcp', 'roi', 'roas', 'cpm', 'cpc', 'cpa', 'ctr',
+  'tts', 'asr', 'llm', 'gpu', 'sdk', 'ugc', 'pgc', 'aigc', 'saas', 'rag',
+  'kpi', 'ltv', 'arpu', 'mrr', 'dau', 'mau', 'gmv', 'sku', 'seo', '3d', '2d',
+])
+
 interface Tokens {
   /** 有意义的小写英文单词 */
   latin: string[]
@@ -36,7 +43,12 @@ interface Tokens {
 function tokenize(question: string): Tokens {
   const raw = (question.toLowerCase().match(/[a-z0-9][a-z0-9-]*/g) ?? []).filter((t) => t.length > 1)
   const numbers = question.toLowerCase().match(/\d+(?:\.\d+)?/g) ?? []
-  const latin = [...new Set([...raw.filter((t) => !EN_STOPWORDS.has(t) && t.length > 2), ...numbers])]
+  const latin = [
+    ...new Set([
+      ...raw.filter((t) => !EN_STOPWORDS.has(t) && (t.length > 2 || SHORT_TERMS.has(t))),
+      ...numbers,
+    ]),
+  ]
   const phrases: string[] = []
   for (const token of latin) {
     const parts = token.split('-').filter((part) => part.length > 2 && !EN_STOPWORDS.has(part))
@@ -98,6 +110,8 @@ export function retrieveEntities(
     const hits: string[] = []
     const name = entity.name
     const lowerName = name.toLowerCase()
+    // 中文模式下也允许用实体已有的英文名/英文别名检索
+    const aliases = [lowerName, entity.en?.toLowerCase()].filter((value): value is string => Boolean(value))
     const plain = entity.plain.toLowerCase()
     const pro = entity.pro.toLowerCase()
 
@@ -107,7 +121,7 @@ export function retrieveEntities(
       hits.push('名称命中')
     }
     // 英文整名短语命中：名称本身就出现在问题里
-    if (en && lowerName.length > 2 && hasWord(lowerQuestion, lowerName)) {
+    if (en && aliases.some((alias) => alias.length > 2 && hasWord(lowerQuestion, alias))) {
       score += 14
       hits.push('name phrase')
     }
@@ -115,11 +129,13 @@ export function retrieveEntities(
     let nameTokens = 0
     let bodyTokens = 0
     for (const token of latin) {
-      if (hasTerm(lowerName, token)) {
+      const nameHit = aliases.find((alias) => hasTerm(alias, token))
+      const namePart = token.length >= 4 && aliases.some((alias) => alias.includes(token))
+      if (nameHit) {
         score += 6
         nameTokens += 1
         hits.push(en ? `name:${token}` : `英文命中:${token}`)
-      } else if (token.length >= 4 && lowerName.includes(token)) {
+      } else if (namePart) {
         // 合理的前缀/复合词匹配，但权重低于完整单词
         score += 2
         nameTokens += 1
@@ -143,7 +159,7 @@ export function retrieveEntities(
 
     for (const phrase of phrases) {
       if (phrase.length < 6) continue
-      if (hasWord(lowerName, phrase)) {
+      if (aliases.some((alias) => hasWord(alias, phrase))) {
         score += 6
         hits.push(en ? `name phrase:${phrase}` : `名称短语:${phrase}`)
       } else if (hasWord(plain, phrase) || hasWord(pro, phrase)) {
@@ -331,7 +347,7 @@ export function buildKnowledgeBrief(
 ): KnowledgeBrief {
   const tr = (zh: string, params?: Record<string, string | number>) => translate(locale, zh, params)
   const sep = locale === 'en' ? ': ' : '：'
-  const budget = options.budget ?? 8200
+  const budget = options.budget ?? 7600
   const maxEntities = options.maxEntities ?? 8
   const maxRelations = options.maxRelations ?? 7
 
@@ -360,11 +376,25 @@ export function buildKnowledgeBrief(
     }
   }
 
+  // 档案里的关联案例：最多补 2 个，受同一预算约束
+  const caseIds = new Set<string>()
+  for (const entity of [...primary.map((hit) => hit.entity), ...chosen]) {
+    for (const caseId of entity.profile?.cases ?? []) {
+      if (caseIds.size >= 2) break
+      const caseEntity = atlas.entityById.get(caseId)
+      if (!caseEntity || chosen.some((item) => item.id === caseId)) continue
+      caseIds.add(caseId)
+      add(caseEntity, [tr('{name} 的关联案例', { name: entity.name })])
+    }
+    if (caseIds.size >= 2) break
+  }
+
   const parts: string[] = []
   let used = 0
   for (const entity of chosen) {
     const block = entityBlock(atlas, entity, maxRelations, locale)
-    if (used + block.length > budget && parts.length > 0) break
+    // 严格预算：任何新块超预算即停止，避免案例/邻居把简报顶出上限
+    if (used + block.length > budget) break
     parts.push(block)
     used += block.length
   }

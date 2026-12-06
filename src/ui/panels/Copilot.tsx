@@ -117,15 +117,16 @@ export function Copilot({ atlas, state, dispatch }: Props) {
     const valid: CopilotOp[] = []
     const rejected: string[] = []
     for (const raw of ops) {
-      const result = validateOp(atlas, raw)
+      const result = validateOp(atlas, raw, locale)
       if (result.ok) valid.push(result.op)
       else rejected.push(result.reason)
     }
     if (valid.length > 0) {
-      const { actions, applied } = opsToActions(atlas, state, valid, locale)
+      const { actions, applied, rejected: capped } = opsToActions(atlas, state, valid, locale)
       actions.forEach((action) => dispatch(action))
       dispatch({ type: 'notice', message: t('Copilot 已联动地图：{list}', { list: applied.join('; ') }) })
-      return { applied, rejected }
+      // 超额操作的拒绝原因同样要在对话里明确展示，不能静默丢弃
+      return { applied, rejected: [...rejected, ...capped] }
     }
     return { applied: [], rejected }
   }

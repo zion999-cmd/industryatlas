@@ -146,8 +146,19 @@ Copilot 会读取当前领域知识、选中节点、当前视角、探索路径
 | 服务端模式 | 未填 API Key，服务端设置了 `ATLAS_API_KEY` | **只能是服务端 `ATLAS_BASE_URL`**，客户端传 `baseUrl` 会被拒绝 | 服务端环境变量 |
 | 用户自定义模式 | 填写了 API Key | 必须由用户同时填写 | 用户自己的 Key，绝不继承服务端凭证 |
 
-代理默认只接受同源或 `ATLAS_ALLOWED_ORIGINS` 白名单内的 `application/json` 请求；
-`npm run serve` 默认绑定 `127.0.0.1`；上游错误正文不会转发给客户端。
+代理的信任边界（开发与生产一致）：
+
+- **Host 白名单**：只接受 `127.0.0.1` / `localhost` / `[::1]` 与当前端口的组合（可用 `ATLAS_TRUSTED_HOSTS` 追加），
+  拒绝任意自报 Host，防止 DNS Rebinding；
+- **Origin**：必须与可信 Host 匹配或在 `ATLAS_ALLOWED_ORIGINS` 白名单内；
+  浏览器跨站请求（`Sec-Fetch-Site: cross-site`）一律拒绝；
+- **无 Origin 请求**（本地脚本/curl）只在服务绑定本机地址时允许；
+- **非本机绑定**：`npm run serve` / Vite 检测到绑定地址不是 loopback 且存在服务端凭证（环境变量或本机 Pi）时**拒绝启动**；
+  此阶段不提供公网部署或认证体系。
+- 只接受 `application/json`；上游错误正文不会转发给客户端。
+
+服务端环境变量必须是完整的一套：`ATLAS_API_KEY` 与 `ATLAS_BASE_URL` 必须同时提供，不会与 Pi 配置的地址/凭证拼装；
+环境变量缺一项时按配置错误处理，而不是回退到另一来源。
 
 **B. 服务端环境变量**
 
@@ -165,7 +176,7 @@ npm run serve
 服务端会**自动只读解析**当前 provider（`PI_PROVIDER` → `settings.json` 的 `defaultProvider`）
 以及模型（`PI_MODEL` → `defaultModel`），把它的 `baseUrl` 与凭证用于 Copilot：
 
-- 优先级：`ATLAS_*` / `OPENAI_*` 环境变量 > 本机 Pi 配置；
+- 优先级：`ATLAS_*` / `OPENAI_*` 环境变量 > 本机 Pi 配置；两套来源的 Key 与 Base URL 不混用（环境变量必须成对出现）；
 - 只支持 OpenAI 兼容（`api` 含 `openai`/`completions`）的 provider；
 - 凭证只存在于服务端内存，不写入前端、构建产物、Git 或日志；
 - 客户端仍然不能指定地址来使用服务端凭证（会返回 `config_conflict`）；
@@ -176,7 +187,7 @@ npm run serve
 打开页面里的「模型设置」可以看到服务端**当前生效的配置**（来源、provider、模型、域名），
 但不会显示凭证；输入框留空即代表使用服务端配置。
 
-Copilot 通过结构化操作控制地图，**所有操作都在客户端校验**，未知节点 / 未知视角 / 非法参数一律拒绝，且 Copilot 不能修改知识数据：
+Copilot 通过结构化操作控制地图，**所有操作都在客户端校验**，未知节点 / 未知视角 / 非法参数一律拒绝，且 Copilot 不能修改知识数据。每轮最多真正执行 **3 个**地图操作，超出的操作会明确提示并忽略：
 
 | 操作 | 参数 | 说明 |
 |---|---|---|
@@ -188,6 +199,14 @@ Copilot 通过结构化操作控制地图，**所有操作都在客户端校验*
 | `compare_nodes` | `nodeIds[]`（2–4） | 并排对比节点 |
 
 没有模型服务时，Copilot 使用**本地知识规则**回答（界面明确标注「本地规则回答（未连接模型）」），并同样通过校验后的操作联动地图。
+
+### 知识校验
+
+```bash
+npm run validate     # 通过 Vite 加载 TS 领域数据，运行 validateDomain，输出实体/关系统计
+```
+
+存在 error 级知识问题时命令以非零码退出。当前：445 实体 / 858 关系 / 13 视角 / 0 error。
 
 ## 6. 工程
 

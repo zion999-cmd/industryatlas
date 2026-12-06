@@ -103,7 +103,86 @@ npm run build        → ✓
 
 复测：`tsc` 0 error；`vitest` 135 passed；`playwright` 58 passed；`build` ✓。
 
-## 7. 新克隆验证
+## 7. 全局稳定性收口（2026-12-07）
+
+### 7.1 审查意见核实
+
+| # | 意见 | 核实 | 证据 |
+|---|---|---|---|
+| 1 | 层级展开污染 tech 等 stack 视角 | **属实** | `mapModel` 无条件传 `expandedLevels`，`stackLayout` 无条件消费；tech 也是 stack |
+| 2 | 横切分组跨视角展开失效 | **属实** | `XBrowser` 只 `toggleXCluster`，不切视角；历史已展开时再点会反向收起 |
+| 3 | 探索历史恢复错误 | **属实** | `PathBar` 先 switchView 再用旧 state `focusNode`；`goBack` 只剩一条时清空选中但保留历史 |
+| 4 | Copilot 多操作基于初始状态；无客户端上限 | **属实** | `opsToActions` 闭包用传入 state；`runOps` 未限 3，且丢弃了 `opsToActions` 返回的 rejected |
+| 5 | validateOp 未用当前语言；AI/IP/UI 被分词过滤 | **部分属实** | 分词过滤属实；`validateOp` 本身支持 locale，但 Copilot 调用未传；中文模式未用英文别名字段 |
+| 6 | 关联案例不可访问、未入简报 | **属实** | `cases` 在 `HIDDEN_FIELDS`，无展示；`buildKnowledgeBrief` 未读取 |
+| 7 | 代理 Host 自证信任、无 Origin 全放行、环境变量/Pi 可错配 | **属实** | `checkRequestOrigin` 用 origin.host === headers.host；无 Origin 直接通过；配置按字段分别回退 |
+| 8 | `npm run validate` 指向不存在脚本 | **属实** | `scripts/validate-knowledge.mjs` 不存在 |
+
+同时核实关系数为 **858**（任务书写的 852 为旧值）；本轮未增删知识，858 保持不变。
+
+### 7.2 修复与回归测试
+
+1. **层级展开隔离**：`buildMapModel` 仅在 `supportsLevelExpansion(view)` 时传展开状态；stack 布局只有 structure 输出层级计数与 `level` 元数据。
+   - `tests/unit/p0004-stability.test.ts`：tech 与默认布局完全一致、无 level 元数据、structure 恢复；
+   - E2E：structure 展开 L0/L4/X → tech/money 无展开节点与控件 → 返回 structure 全部恢复。
+2. **横切跨视角**：XBrowser 先切 structure 再确保展开；`onMap` 仅在 structure 下视为已上图；实体点击切 structure + 展开分组 + 选中。
+   - E2E：money 首次展开、已展开历史下再次点击不收起、money 点击实体后节点选中与档案一致。
+3. **历史恢复**：新增 `restoreTrail`，恢复 viewId/nodeId 并截断；`goBack` 最后一条同时清空历史；视角外节点仍以临时焦点上图。
+   - 单测：早期面包屑、连续返回、最后一条、视角外节点；E2E：三视角探索 + 面包屑 + 返回。
+4. **Copilot 顺序与上限**：`opsToActions` 维护 `current` 状态；`MAX_OPS = 3`；超额 rejected 透传到对话。
+   - 单测：switch_view→focus_node、show_path→focus_node、focus_node→highlight、超额、合法/非法混合、英文提示；
+   - E2E：Mock 返回 4 个操作 → 只执行 3 个并显示英文 `At most 3 map operations`；非法节点英文提示。
+5. **英文检索**：短缩写白名单（AI/IP/UI/API/MCP/ROI/ROAS/CPM/CPC/CPA/CTR/TTS/ASR/LLM/GPU/SDK/UGC/PGC/AIGC/SaaS/RAG/KPI/LTV/ARPU/MRR/DAU/MAU/GMV/SKU/SEO/3D/2D）；中文模式匹配 `entity.en` 别名；完整单词边界。
+   - 单测：AI/IP/MCP 命中、中文模式 MCP、无任意子串误命中、中文回归。
+6. **关联案例**：Dossier 新增「关联案例」（名称 + 事实性质，点击 `focusNode`）；简报补最多 2 个案例，预算 7600 严格截断。
+   - 单测：case-99-direct 简报含 case-99-funnel、英文简报无中文、提示长度受限；
+   - E2E：从 X 打开 case-99-direct → 关联案例 → 跳转 case-99-funnel。
+7. **代理安全**（`server/security.mjs`）：
+   - Host 白名单（本机别名 + 当前端口；`ATLAS_TRUSTED_HOSTS` 可追加）；
+   - Origin 必须属于可信 Origin 或 `ATLAS_ALLOWED_ORIGINS`；`cross-site` 拒绝；
+   - 无 Origin 仅在绑定 loopback 时允许；
+   - `assertSafeBind`：非 loopback + 服务端凭证（环境变量或 Pi）→ 拒绝启动；
+   - 环境变量 `ATLAS_API_KEY` 与 `ATLAS_BASE_URL` 必须成对，禁止与 Pi 跨来源拼装；用户自带凭证模式不受影响。
+8. **validate**：新增 `scripts/validate-knowledge.mjs`，通过 Vite SSR 加载领域数据执行 `validateDomain`；当前 445/858/13/0 error。
+
+### 7.3 安全验证（虚构凭证 / 本地 Mock）
+
+| 场景 | 结果 |
+|---|---|
+| 本机可信 Host + 同源 Origin | 200 |
+| 非可信 Host（Origin 与 Host 一致） | 403 `host_not_allowed` |
+| 非法 Origin | 403 `origin_not_allowed` |
+| 跨站 `Sec-Fetch-Site: cross-site` | 403 |
+| 无 Origin 的本机脚本 | 允许（仅 loopback 绑定） |
+| 非本机绑定 + 无 Origin | 403 `origin_required` |
+| `HOST=0.0.0.0` 且存在服务端凭证 | 启动失败 |
+| 环境变量只有 Key 或只有 Base URL | 500 `server_misconfigured` |
+| 用户自带凭证 + 服务端配置错配 | 正常用户模式，不受影响 |
+| 服务端 Key 发往客户端地址 | 400 `config_conflict`（未发起上游请求） |
+| 上游错误不泄露正文/凭证 | 502 泛化消息 |
+
+生产服务实测（`PORT=4180`）：可信 `200`、evil Host `403 host_not_allowed`、evil Origin `403 origin_not_allowed`。
+未使用任何真实 Key 向非可信地址发请求。
+
+### 7.4 知识完整性 / 构建产物
+
+- `npm run validate`：445 实体 / 858 关系 / 13 视角 / 64 商品 / 26 来源 / 7 模型 / 0 error。
+- 两份知识底稿 SHA-256 未变（见文首）。
+- `dist/` 扫描 `sk-[A-Za-z0-9]{12,}`、`ATLAS_API_KEY=`、`apiKey=`：无匹配。
+- Git 工作区无 `.env`、无凭证文件。
+
+### 7.5 测试
+
+```
+npm ci               → ok
+npx tsc --noEmit     → 0 error
+npx vitest run       → 164 passed
+npx playwright test  → 65 passed
+npm run validate     → 0 error
+npm run build        → ✓
+```
+
+## 8. 新克隆验证
 
 在全新目录 clone `feat/p0004-level-exploration`（`95fc66b`）后执行：
 

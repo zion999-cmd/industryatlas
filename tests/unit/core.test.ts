@@ -71,12 +71,12 @@ describe('Copilot 操作契约校验', () => {
     const { state, applied } = applyOps(atlas, base, [
       { op: 'focus_node', nodeId: 'platform' },
       { op: 'switch_view', viewId: 'money' },
-      { op: 'highlight_nodes', nodeIds: ['platform', 'recharge'], label: '测试高亮' },
+      { op: 'highlight_nodes', nodeIds: ['advertiser', 'investor'], label: '测试高亮' },
     ])
     expect(applied.length).toBe(3)
     expect(state.selectedId).toBe('platform')
     expect(state.viewId).toBe('money')
-    expect(state.highlightIds).toEqual(['platform', 'recharge'])
+    expect(state.highlightIds).toEqual(['advertiser', 'investor'])
     expect(JSON.stringify(atlas.entityById.get('platform'))).toBe(before)
   })
 

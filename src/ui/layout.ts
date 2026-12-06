@@ -3,6 +3,7 @@ import { viewNodeIds } from '../core/atlas'
 import type { Entity, ViewDef } from '../core/types'
 import { getLocale } from '../i18n/locale'
 import { translate } from '../i18n/ui'
+import { supportsLevelExpansion } from '../core/level'
 
 export interface PlacedNode {
   id: string
@@ -120,17 +121,21 @@ function stackLayout(atlas: AtlasIndex, view: ViewDef, options: LayoutOptions = 
     const bandHeight = rows * (NODE_H + GAP_Y) + pad * 1.2 + BAND_HEADER
     const bandWidth = Math.min(sorted.length, perRow) * (NODE_W + GAP_X) + pad
     const expanded = level.id === 'X' ? (options.expandedXClusters ?? []).length > 0 : (options.expandedLevels ?? []).includes(level.id)
+    const supportsExpansion = supportsLevelExpansion(view)
     groups.push({
       id: `band-${level.id}`,
-      label: `${level.id} ${level.label} · ${inLevel.length}/${total}`,
+      label: supportsExpansion ? `${level.id} ${level.label} · ${inLevel.length}/${total}` : `${level.id} ${level.label} · ${inLevel.length}`,
       hint: level.summary,
-      level: {
-        id: level.id,
-        shown,
-        total,
-        hidden: Math.max(total - inLevel.length, 0),
-        expanded,
-      },
+      // 只有产业结构才暴露层级展开控件与「纳入/总数」计数
+      level: supportsExpansion
+        ? {
+            id: level.id,
+            shown,
+            total,
+            hidden: Math.max(total - inLevel.length, 0),
+            expanded,
+          }
+        : undefined,
       x: -pad / 2,
       y: y - pad / 2,
       width: bandWidth,

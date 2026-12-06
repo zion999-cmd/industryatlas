@@ -1422,3 +1422,26 @@ body.resizing-panel .right {
   color: var(--muted);
   white-space: nowrap;
 }
+
+.case-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.case-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  color: var(--text-dim);
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 11px;
+  text-align: left;
+}
+.case-link:hover {
+  border-color: rgba(94, 234, 212, 0.45);
+  color: var(--text);
+}

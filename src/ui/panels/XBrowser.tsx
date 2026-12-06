@@ -35,8 +35,16 @@ export function XBrowser({ atlas, state, dispatch, onClose }: Props) {
             })}
           </p>
           {groups.map((group) => {
-            const expandedOnMap = state.expandedXClusters.includes(group.clusterId)
+            // 只有产业结构视角才真正把分组铺到地图上；其他视角的历史记录不算「已在地图」
+            const onMap = state.viewId === 'structure' && state.expandedXClusters.includes(group.clusterId)
             const isOpen = open.includes(group.clusterId)
+            const showGroup = () => {
+              if (state.viewId !== 'structure') dispatch({ type: 'switchView', viewId: 'structure' })
+              // 已处于展开记录时不再 toggle，避免「想展开却把它收起」
+              if (!state.expandedXClusters.includes(group.clusterId)) {
+                dispatch({ type: 'toggleXCluster', clusterId: group.clusterId })
+              }
+            }
             return (
               <div className="x-group" key={group.clusterId} data-testid={`x-group-${group.clusterId}`}>
                 <div className="x-group-head">
@@ -58,11 +66,17 @@ export function XBrowser({ atlas, state, dispatch, onClose }: Props) {
                     <span className="x-count">{group.entityIds.length}</span>
                   </button>
                   <button
-                    className={`ghost-btn small ${expandedOnMap ? 'active' : ''}`}
-                    onClick={() => dispatch({ type: 'toggleXCluster', clusterId: group.clusterId })}
+                    className={`ghost-btn small ${onMap ? 'active' : ''}`}
+                    onClick={() => {
+                      if (onMap) {
+                        dispatch({ type: 'toggleXCluster', clusterId: group.clusterId })
+                        return
+                      }
+                      showGroup()
+                    }}
                     data-testid={`x-map-${group.clusterId}`}
                   >
-                    {expandedOnMap ? t('从地图收起') : t('在地图上展开本组')}
+                    {onMap ? t('从地图收起') : t('在地图上展开本组')}
                   </button>
                 </div>
                 {isOpen ? (
@@ -77,6 +91,7 @@ export function XBrowser({ atlas, state, dispatch, onClose }: Props) {
                           data-testid={`x-entity-${id}`}
                           title={`${entity.plain} · ${certaintyLabel(entity.certainty, locale)}`}
                           onClick={() => {
+                            if (state.viewId !== 'structure') dispatch({ type: 'switchView', viewId: 'structure' })
                             if (!state.expandedXClusters.includes(group.clusterId)) {
                               dispatch({ type: 'toggleXCluster', clusterId: group.clusterId })
                             }

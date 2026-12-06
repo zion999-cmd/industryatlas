@@ -81,6 +81,10 @@ function EntityDossier({
   const catalogEntries = (atlas.domain.productCatalog ?? []).filter((entry) =>
     entry.entityIds.includes(entity.id),
   )
+  // profile.cases 是结构化的案例引用：用实体名展示，点击按稳定 ID 跳转
+  const caseEntities = [...new Set(entity.profile?.cases ?? [])]
+    .map((id) => atlas.entityById.get(id))
+    .filter((item): item is NonNullable<typeof item> => Boolean(item))
 
   return (
     <div data-testid="dossier">
@@ -245,6 +249,27 @@ function EntityDossier({
                 </div>
               )
             })}
+          </>
+        ) : null}
+
+        {caseEntities.length > 0 ? (
+          <>
+            <h4 className="sub-title">{t('关联案例')}</h4>
+            <div className="case-links">
+              {caseEntities.map((item) => (
+                <button
+                  key={item.id}
+                  className="case-link"
+                  data-testid={`case-link-${item.id}`}
+                  onClick={() => focusNode(atlas, state, dispatch, item.id)}
+                >
+                  <span className="case-link-name">{item.name}</span>
+                  <span className={`tag ${item.certainty === 'fact' ? 'accent' : 'warn'}`}>
+                    {certaintyLabel(item.certainty, locale)}
+                  </span>
+                </button>
+              ))}
+            </div>
           </>
         ) : null}
 

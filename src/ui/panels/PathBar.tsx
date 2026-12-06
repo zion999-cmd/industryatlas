@@ -74,10 +74,7 @@ export function PathBar({ atlas, state, dispatch }: Props) {
               {i > 0 ? <span className="trail-sep">›</span> : null}
               <button
                 className={`trail-chip ${i === state.trail.length - 1 ? 'current' : ''}`}
-                onClick={() => {
-                  dispatch({ type: 'switchView', viewId: entry.viewId })
-                  focusNode(atlas, state, dispatch, entry.nodeId, { quiet: true })
-                }}
+                onClick={() => dispatch({ type: 'restoreTrail', index: i })}
               >
                 {entityName(atlas, entry.nodeId)}
               </button>

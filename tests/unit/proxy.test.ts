@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createServer, type Server } from 'node:http'
-import { handleCopilotRequest, resolveRequestConfig, checkRequestOrigin } from '../../server/copilot.mjs'
+import { handleCopilotRequest, resolveRequestConfig } from '../../server/copilot.mjs'
+import { assertSafeBind, checkProxyAccess, trustedHostsFor } from '../../server/security.mjs'
 import { readPiProfile } from '../../server/pi-config.mjs'
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -173,13 +174,51 @@ describe('本机 Pi provider 复用', () => {
   })
 })
 
-describe('跨来源与媒体类型检查', () => {
-  it('同源请求通过，跨站与白名单外来源被拒绝', () => {
-    expect(checkRequestOrigin({ host: '127.0.0.1:5173', origin: 'http://127.0.0.1:5173' }).ok).toBe(true)
-    expect(checkRequestOrigin({ host: '127.0.0.1:5173', origin: 'https://evil.example' }).ok).toBe(false)
-    expect(checkRequestOrigin({ host: '127.0.0.1:5173', 'sec-fetch-site': 'cross-site' }).ok).toBe(false)
-    expect(checkRequestOrigin({ host: '127.0.0.1:5173', origin: 'https://ok.example' }, ['https://ok.example']).ok).toBe(true)
-    expect(checkRequestOrigin({}).ok).toBe(true)
+describe('Host / Origin 信任边界', () => {
+  const options = { port: 5173, host: '127.0.0.1' }
+
+  it('本机可信 Host + 同源 Origin 通过', () => {
+    expect(checkProxyAccess({ host: '127.0.0.1:5173', origin: 'http://127.0.0.1:5173' }, options).ok).toBe(true)
+    expect(checkProxyAccess({ host: 'localhost:5173', origin: 'http://localhost:5173' }, options).ok).toBe(true)
+  })
+
+  it('非可信 Host 即使 Origin 与 Host 匹配也拒绝（DNS Rebinding）', () => {
+    const result = checkProxyAccess({ host: 'evil.example:5173', origin: 'http://evil.example:5173' }, options)
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.code).toBe('host_not_allowed')
+  })
+
+  it('非法 Origin、跨站请求被拒绝', () => {
+    expect(checkProxyAccess({ host: '127.0.0.1:5173', origin: 'https://evil.example' }, options).ok).toBe(false)
+    expect(checkProxyAccess({ host: '127.0.0.1:5173', origin: 'not a url' }, options).ok).toBe(false)
+    expect(checkProxyAccess({ host: '127.0.0.1:5173', 'sec-fetch-site': 'cross-site' }, options).ok).toBe(false)
+  })
+
+  it('无 Origin 只允许本机绑定；对外绑定必须带 Origin', () => {
+    expect(checkProxyAccess({ host: '127.0.0.1:5173' }, options).ok).toBe(true)
+    const remote = checkProxyAccess({ host: '192.168.1.5:5173' }, { port: 5173, host: '192.168.1.5' })
+    expect(remote.ok).toBe(false)
+    if (!remote.ok) expect(remote.code).toBe('origin_required')
+  })
+
+  it('显式白名单来源可以通过，但 Host 仍必须可信', () => {
+    expect(
+      checkProxyAccess({ host: '127.0.0.1:5173', origin: 'https://ok.example' }, {
+        ...options,
+        env: { ATLAS_ALLOWED_ORIGINS: 'https://ok.example' },
+      }).ok,
+    ).toBe(true)
+  })
+
+  it('绑定非本机地址时，携带服务端凭证拒绝启动', () => {
+    expect(() => assertSafeBind('192.168.1.5', { ATLAS_API_KEY: 'sk-x', ATLAS_BASE_URL: 'https://api.example.com/v1' })).toThrow()
+    expect(() => assertSafeBind('127.0.0.1', { ATLAS_API_KEY: 'sk-x' })).not.toThrow()
+    expect(() => assertSafeBind('192.168.1.5', {}, null)).not.toThrow()
+  })
+
+  it('可信 Host 集合包含本机别名', () => {
+    const hosts = trustedHostsFor(5173, '127.0.0.1', {})
+    expect([...hosts]).toEqual(expect.arrayContaining(['127.0.0.1:5173', 'localhost:5173', '[::1]:5173']))
   })
 })
 
@@ -226,8 +265,9 @@ beforeAll(async () => {
   const addr = upstream.address()
   if (addr && typeof addr === 'object') upstreamUrl = `http://127.0.0.1:${addr.port}/v1`
 
+  let proxyPort = 0
   proxy = createServer(async (req, res) => {
-    const handled = await handleCopilotRequest(req, res)
+    const handled = await handleCopilotRequest(req, res, { port: proxyPort, host: '127.0.0.1' })
     if (!handled) {
       res.writeHead(404)
       res.end()
@@ -235,7 +275,10 @@ beforeAll(async () => {
   })
   await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve))
   const paddr = proxy.address()
-  if (paddr && typeof paddr === 'object') proxyUrl = `http://127.0.0.1:${paddr.port}`
+  if (paddr && typeof paddr === 'object') {
+    proxyPort = paddr.port
+    proxyUrl = `http://127.0.0.1:${paddr.port}`
+  }
 })
 
 afterAll(async () => {
@@ -343,5 +386,41 @@ describe('代理端到端安全行为', () => {
     expect(data.model).toBe('server-model')
     expect(data.baseUrlHost).toBe('127.0.0.1')
     expect(data.source).toBe('env')
+  })
+})
+
+describe('服务端配置来源不可混用', () => {
+  const piProfile = { baseUrl: 'https://pi.example/v1', model: 'pi-model', apiKey: 'sk-pi' }
+
+  it('只有环境变量 Key、没有环境变量 Base URL → 拒绝，绝不使用 Pi 地址', () => {
+    const result = resolveRequestConfig({}, { ATLAS_API_KEY: 'sk-env' }, piProfile)
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.code).toBe('server_misconfigured')
+  })
+
+  it('只有环境变量 Base URL、没有环境变量 Key → 拒绝，绝不把 Pi Key 发往该地址', () => {
+    const result = resolveRequestConfig({}, { ATLAS_BASE_URL: 'https://env.example/v1' }, piProfile)
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.code).toBe('server_misconfigured')
+  })
+
+  it('用户自带凭证不受服务端配置错配影响', () => {
+    const result = resolveRequestConfig(
+      { baseUrl: 'https://user.example/v1', model: 'user-model', apiKey: 'sk-user' },
+      { ATLAS_API_KEY: 'sk-env' },
+      piProfile,
+    )
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.mode).toBe('user')
+    expect(result.config.baseUrl).toBe('https://user.example/v1')
+  })
+
+  it('Pi 配置完整时仍可单独作为服务端来源', () => {
+    const result = resolveRequestConfig({}, {}, piProfile)
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.config.baseUrl).toBe('https://pi.example/v1')
+    expect(result.config.apiKey).toBe('sk-pi')
   })
 })

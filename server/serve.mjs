@@ -8,11 +8,16 @@ import { readFile, stat } from 'node:fs/promises'
 import { extname, join, normalize, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { handleCopilotRequest } from './copilot.mjs'
+import { readPiProfileCached } from './pi-config.mjs'
+import { assertSafeBind } from './security.mjs'
 
 const root = resolve(fileURLToPath(new URL('../dist', import.meta.url)))
 const port = Number(process.env.PORT ?? 4173)
 // 默认只绑定本机，避免把带凭证的代理暴露到局域网
 const host = process.env.HOST ?? '127.0.0.1'
+
+// 未建立认证边界时，绝不允许把服务端凭证暴露到非本机网络
+assertSafeBind(host, process.env, await readPiProfileCached())
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -42,7 +47,7 @@ async function serveStatic(pathname) {
 }
 
 const server = createServer(async (req, res) => {
-  if (await handleCopilotRequest(req, res)) return
+  if (await handleCopilotRequest(req, res, { port, host })) return
 
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`)
   try {

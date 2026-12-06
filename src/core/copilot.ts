@@ -26,6 +26,8 @@ export const COPILOT_OP_NAMES = [
 
 export const MAX_HIGHLIGHT = 12
 export const MAX_COMPARE = 4
+/** 客户端真正执行的地图操作上限（不依赖模型遵守提示词） */
+export const MAX_OPS = 3
 
 export type OpValidation =
   | { ok: true; op: CopilotOp; description: string }
@@ -165,14 +167,25 @@ export function opsToActions(
   const applied: string[] = []
   const rejected: string[] = []
   const viewName = (id: string) => atlas.viewById.get(id)?.name ?? id
-  const inView = (nodeId: string) => viewContains(atlas, state.viewId, nodeId)
+  // 按顺序演进的临时状态：后一个操作必须看到前一个操作造成的视角/选择变化
+  let current = state
+  const push = (action: AtlasAction) => {
+    actions.push(action)
+    current = atlasReducer(current, action)
+  }
+  const inView = (nodeId: string) => viewContains(atlas, current.viewId, nodeId)
   const switchTo = (viewId: string, reason: string) => {
-    actions.push({ type: 'switchView', viewId })
-    actions.push({ type: 'notice', message: tr('已切到「{view}」视角：{reason}。', { view: viewName(viewId), reason }) })
+    push({ type: 'switchView', viewId })
+    push({ type: 'notice', message: tr('已切到「{view}」视角：{reason}。', { view: viewName(viewId), reason }) })
     applied.push(tr('切到「{view}」视角', { view: viewName(viewId) }))
   }
 
-  for (const op of ops) {
+  const accepted = ops.slice(0, MAX_OPS)
+  if (ops.length > MAX_OPS) {
+    rejected.push(tr('一次最多执行 {max} 个地图操作，已忽略 {n} 个', { max: MAX_OPS, n: ops.length - MAX_OPS }))
+  }
+
+  for (const op of accepted) {
     switch (op.op) {
       case 'focus_node': {
         const entity = atlas.entityById.get(op.nodeId)
@@ -184,7 +197,7 @@ export function opsToActions(
           const target = pickViewForNode(atlas, op.nodeId, state.viewId)
           if (target) switchTo(target, tr('「{name}」不在当前视角', { name: entity.name }))
         }
-        actions.push({ type: 'select', nodeId: op.nodeId, label: entity.name, keepTab: true })
+        push({ type: 'select', nodeId: op.nodeId, label: entity.name, keepTab: true })
         applied.push(tr('定位「{name}」', { name: entity.name }))
         break
       }
@@ -203,7 +216,7 @@ export function opsToActions(
           }
           if (best) switchTo(best, tr('部分高亮节点不在当前视角'))
         }
-        actions.push({ type: 'highlight', nodeIds: op.nodeIds, label: op.label ?? null })
+        push({ type: 'highlight', nodeIds: op.nodeIds, label: op.label ?? null })
         applied.push(tr('高亮 {n} 个节点', { n: op.nodeIds.length }))
         break
       }
@@ -212,8 +225,8 @@ export function opsToActions(
           const target = pickViewForNode(atlas, op.nodeId, state.viewId)
           if (target) switchTo(target, tr('展开「{name}」需要它所在的视角', { name: entityName(atlas, op.nodeId) }))
         }
-        actions.push({ type: 'select', nodeId: op.nodeId, label: entityName(atlas, op.nodeId), keepTab: true })
-        actions.push({ type: 'expandNeighbors', nodeId: op.nodeId, depth: op.depth ?? 1 })
+        push({ type: 'select', nodeId: op.nodeId, label: entityName(atlas, op.nodeId), keepTab: true })
+        push({ type: 'expandNeighbors', nodeId: op.nodeId, depth: op.depth ?? 1 })
         applied.push(tr('展开「{name}」的 {depth} 层邻居', { name: entityName(atlas, op.nodeId), depth: op.depth ?? 1 }))
         break
       }
@@ -223,7 +236,7 @@ export function opsToActions(
           rejected.push(tr('未知视角：{id}', { id: op.viewId }))
           continue
         }
-        actions.push({ type: 'switchView', viewId: op.viewId })
+        push({ type: 'switchView', viewId: op.viewId })
         applied.push(tr('切到「{view}」视角', { view: view.name }))
         break
       }
@@ -233,15 +246,15 @@ export function opsToActions(
           rejected.push(tr('未知认知路径：{id}', { id: op.pathId }))
           continue
         }
-        if (path.viewId) actions.push({ type: 'switchView', viewId: path.viewId })
-        actions.push({ type: 'showPath', pathId: op.pathId })
-        actions.push({ type: 'select', nodeId: path.steps[0].nodeId, label: path.title, keepTab: true })
+        if (path.viewId) push({ type: 'switchView', viewId: path.viewId })
+        push({ type: 'showPath', pathId: op.pathId })
+        push({ type: 'select', nodeId: path.steps[0].nodeId, label: path.title, keepTab: true })
         applied.push(tr('打开「{title}」', { title: path.title }))
         break
       }
       case 'compare_nodes': {
-        actions.push({ type: 'compare', nodeIds: op.nodeIds })
-        actions.push({ type: 'highlight', nodeIds: op.nodeIds, label: tr('对比中的节点') })
+        push({ type: 'compare', nodeIds: op.nodeIds })
+        push({ type: 'highlight', nodeIds: op.nodeIds, label: tr('对比中的节点') })
         applied.push(tr('对比 {n} 个节点', { n: op.nodeIds.length }))
         break
       }

@@ -53,6 +53,7 @@ export const initialState = (viewId: ViewId): AtlasState => ({
 export type AtlasAction =
   | { type: 'select'; nodeId: EntityId; label: string; keepTab?: boolean }
   | { type: 'goBack' }
+  | { type: 'restoreTrail'; index: number }
   | { type: 'clearSelection' }
   | { type: 'switchView'; viewId: ViewId; label?: string }
   | { type: 'setTier'; tier: ZoomTier }
@@ -99,8 +100,9 @@ export function atlasReducer(state: AtlasState, action: AtlasAction): AtlasState
       }
     }
     case 'goBack': {
-      if (state.trail.length < 2) {
-        return { ...state, selectedId: null, notice: null }
+      // 没有历史时选中为空、历史也为空；只剩最后一条时一起清空，保持一致
+      if (state.trail.length <= 1) {
+        return { ...state, trail: [], selectedId: null, notice: null }
       }
       const trail = state.trail.slice(0, -1)
       const prev = trail[trail.length - 1]
@@ -109,6 +111,22 @@ export function atlasReducer(state: AtlasState, action: AtlasAction): AtlasState
         trail,
         selectedId: prev.nodeId,
         viewId: prev.viewId,
+        expandedDepth: {},
+        notice: null,
+        tab: 'dossier',
+      }
+    }
+    case 'restoreTrail': {
+      // 面包屑恢复：精确回到记录时的视角与节点，并截断之后的历史。
+      // 不通过 focusNode，避免「自动选视角」覆盖用户明确点击的历史目标。
+      const index = Math.max(0, Math.min(action.index, state.trail.length - 1))
+      const entry = state.trail[index]
+      if (!entry) return state
+      return {
+        ...state,
+        trail: state.trail.slice(0, index + 1),
+        selectedId: entry.nodeId,
+        viewId: entry.viewId,
         expandedDepth: {},
         notice: null,
         tab: 'dossier',

@@ -4,6 +4,7 @@ import type { AtlasState } from '../../core/state'
 import type { EntityId, ViewDef } from '../../core/types'
 import { layoutView, type GroupBox, type PlacedNode } from '../layout'
 import { getLocale } from '../../i18n/locale'
+import { supportsLevelExpansion } from '../../core/level'
 import { translate } from '../../i18n/ui'
 
 export interface MapNodePlacement extends PlacedNode {
@@ -44,10 +45,11 @@ const collides = (a: PlacedNode, b: PlacedNode): boolean =>
  * 同时默认状态仍然只显示视角内的节点，不会退化成「全量节点 + 全量连线」。
  */
 export function buildMapModel(atlas: AtlasIndex, view: ViewDef, state: AtlasState): ChartLayoutResult {
-  const base = layoutView(atlas, view, {
-    expandedLevels: state.expandedLevels,
-    expandedXClusters: state.expandedXClusters,
-  })
+  // 只有产业结构支持完整层级展开；其他 stack 视角（如 tech）不得消费这些状态
+  const levelOptions = supportsLevelExpansion(view)
+    ? { expandedLevels: state.expandedLevels, expandedXClusters: state.expandedXClusters }
+    : {}
+  const base = layoutView(atlas, view, levelOptions)
   const baseIds = base.nodes.map((n) => n.id)
   const baseSet = new Set(baseIds)
 

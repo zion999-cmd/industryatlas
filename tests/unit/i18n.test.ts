@@ -131,10 +131,13 @@ describe('Copilot 双语', () => {
       { op: 'compare_nodes', nodeIds: ['platform', 'distributor'] },
     ] as const
     for (const op of ops) expect(validateOp(enAtlas, op, 'en').ok, op.op).toBe(true)
-    const { actions, applied, rejected } = opsToActions(enAtlas, state, ops as never, 'en')
-    expect(actions.length).toBeGreaterThan(5)
-    expect(rejected).toEqual([])
-    expect(applied.join(' ')).not.toMatch(/[\u4e00-\u9fa5]/)
+    // 客户端最多执行 3 个操作，契约测试分两批走同一条路径
+    const first = opsToActions(enAtlas, state, ops.slice(0, 3) as never, 'en')
+    const second = opsToActions(enAtlas, state, ops.slice(3) as never, 'en')
+    expect(first.rejected).toEqual([])
+    expect(second.rejected).toEqual([])
+    expect(first.actions.length + second.actions.length).toBeGreaterThan(5)
+    expect([...first.applied, ...second.applied].join(' ')).not.toMatch(/[\u4e00-\u9fa5]/)
   })
 
   it('英文本地规则能回答主要问题并返回英文', () => {

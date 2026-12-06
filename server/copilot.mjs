@@ -13,6 +13,7 @@
  */
 
 import { readPiProfileCached } from './pi-config.mjs'
+import { checkProxyAccess } from './security.mjs'
 
 const MAX_BODY_BYTES = 512 * 1024
 const UPSTREAM_TIMEOUT_MS = Number(process.env.ATLAS_TIMEOUT_MS ?? 60000)
@@ -120,12 +121,30 @@ export function resolveRequestConfig(rawConfig, env = process.env, piProfile = n
         '服务端凭证只能用于服务端配置的模型地址；如需自定义地址，请同时填写你自己的 API Key。',
     }
   }
+  // 环境变量与本机 Pi 配置是两套完整来源：Key 与 Base URL 不允许跨来源拼装，
+  // 否则可能出现「Pi 的 Key 发往环境变量指定的地址」这类错配。
+  if (Boolean(envApiKey) !== Boolean(envBaseUrl)) {
+    return {
+      ok: false,
+      status: 500,
+      code: 'server_misconfigured',
+      message: '环境变量 ATLAS_API_KEY 与 ATLAS_BASE_URL 必须同时提供，不能与 Pi 配置混用。',
+    }
+  }
   if (!serverApiKey) {
     return {
       ok: false,
       status: 400,
       code: 'missing_credentials',
       message: '未配置模型服务凭证：请在 Copilot 设置里填写，或设置服务端环境变量 ATLAS_API_KEY。',
+    }
+  }
+  if (!model && !serverModel) {
+    return {
+      ok: false,
+      status: 500,
+      code: 'server_misconfigured',
+      message: '服务端模型名称未配置（ATLAS_MODEL）。',
     }
   }
   const normalizedServer = normalizeBaseUrl(serverBaseUrl)
@@ -146,33 +165,6 @@ export function resolveRequestConfig(rawConfig, env = process.env, piProfile = n
       apiKey: serverApiKey,
     },
   }
-}
-
-/**
- * 跨来源防护：浏览器跨站请求（Origin 不匹配 / Sec-Fetch-Site: cross-site）一律拒绝。
- * 非浏览器请求（无 Origin）允许，方便本地脚本与测试。
- * @param {import('node:http').IncomingHttpHeaders} headers
- * @param {string[]} allowedOrigins
- * @returns {{ ok: true } | { ok: false, status: number, code: string, message: string }}
- */
-export function checkRequestOrigin(headers, allowedOrigins = []) {
-  if (String(headers['sec-fetch-site'] ?? '') === 'cross-site') {
-    return { ok: false, status: 403, code: 'cross_site_blocked', message: '拒绝跨站请求。' }
-  }
-  const origin = headers.origin
-  if (typeof origin !== 'string' || origin === '') return { ok: true }
-  const host = headers.host ?? ''
-  try {
-    const originUrl = new URL(origin)
-    const sameOrigin = originUrl.host === host
-    const allowed = sameOrigin || allowedOrigins.includes(originUrl.origin)
-    if (!allowed) {
-      return { ok: false, status: 403, code: 'origin_not_allowed', message: '请求来源不在白名单内。' }
-    }
-  } catch {
-    return { ok: false, status: 403, code: 'origin_invalid', message: '请求来源非法。' }
-  }
-  return { ok: true }
 }
 
 /** @param {string} baseUrl */
@@ -227,11 +219,21 @@ async function readBody(req) {
  * 处理 POST /api/copilot 与 GET /api/copilot/status。
  * @param {import('node:http').IncomingMessage} req
  * @param {import('node:http').ServerResponse} res
+ * @param {{ port?: number, host?: string }} [options]
  * @returns {Promise<boolean>} 是否已处理该请求
  */
-export async function handleCopilotRequest(req, res) {
+export async function handleCopilotRequest(req, res, options = {}) {
   const url = req.url ?? ''
   if (!url.startsWith('/api/copilot')) return false
+  const port = Number(options.port ?? process.env.PORT ?? 5173)
+  const host = options.host ?? process.env.HOST ?? '127.0.0.1'
+
+  // Host/Origin 校验先于一切：包括 /status，避免通过 DNS Rebinding 探测配置
+  const access = checkProxyAccess(req.headers, { port, host })
+  if (!access.ok) {
+    sendJson(res, access.status, { error: access.code, message: access.message })
+    return true
+  }
 
   const piProfile = await readPiProfileCached()
 
@@ -261,16 +263,6 @@ export async function handleCopilotRequest(req, res) {
 
   if (req.method !== 'POST') {
     sendJson(res, 405, { error: 'method_not_allowed' })
-    return true
-  }
-
-  const allowedOrigins = (process.env.ATLAS_ALLOWED_ORIGINS ?? '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean)
-  const originCheck = checkRequestOrigin(req.headers, allowedOrigins)
-  if (!originCheck.ok) {
-    sendJson(res, originCheck.status, { error: originCheck.code, message: originCheck.message })
     return true
   }
 

@@ -241,5 +241,8 @@
  "视角展示 {visible} / 知识总数 {total}": "{visible} in view / {total} total",
  "数字是「当前视角纳入 / 该层知识总数」，不是肉眼可见数量（缩小会隐藏非锚点）。点 L0–L4 展开或收起整层；X 横切体系按分组浏览。": "Numbers mean \"included in this view / total knowledge in this layer\", not what is visible at the current zoom (zooming out hides non-anchor nodes). Click L0–L4 to expand or collapse a layer; browse cross-cutting X by group.",
  "调整右侧面板宽度": "Resize the right panel",
- "拖动调整右侧面板宽度，双击恢复默认": "Drag to resize the right panel; double-click to restore the default width"
+ "拖动调整右侧面板宽度，双击恢复默认": "Drag to resize the right panel; double-click to restore the default width",
+ "一次最多执行 {max} 个地图操作，已忽略 {n} 个": "At most {max} map operations per turn; {n} were ignored",
+ "关联案例": "Related cases",
+ "{name} 的关联案例": "Related case of {name}"
 }

@@ -149,6 +149,38 @@ test.describe('中英双语', () => {
   })
 })
 
+test.describe('P0004 稳定性：英文 Copilot 反馈', () => {
+  test.beforeEach(async ({ page }) => {
+    await useMockModel(page)
+  })
+
+  test('英文模式下非法节点提示为英文', async ({ page }) => {
+    await page.goto('/')
+    await page.getByTestId('locale-en').click()
+    await page.getByTestId('tab-copilot').click()
+    await page.getByTestId('copilot-input').fill('未知节点测试')
+    await page.getByTestId('copilot-send').click()
+
+    const rejected = page.locator('.op-badge.rejected').first()
+    await expect(rejected).toBeVisible({ timeout: 15_000 })
+    await expect(rejected).toContainText('Unknown node')
+    await expect(rejected).not.toContainText('未知节点')
+  })
+
+  test('超过三个操作只执行前三个，并给出英文提示', async ({ page }) => {
+    await page.goto('/')
+    await page.getByTestId('locale-en').click()
+    await page.getByTestId('tab-copilot').click()
+    await page.getByTestId('copilot-input').fill('too many ops')
+    await page.getByTestId('copilot-send').click()
+
+    const badges = page.locator('.op-badge')
+    await expect(badges.first()).toBeVisible({ timeout: 15_000 })
+    await expect(page.locator('.op-badge.rejected')).toContainText('At most 3 map operations')
+    await expect(page.getByTestId('dossier')).toContainText('Prompt')
+  })
+})
+
 test.describe('P0003 收口', () => {
   test('切换语言不移动画布 viewport', async ({ page }) => {
     await page.goto('/')
