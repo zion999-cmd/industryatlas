@@ -39,6 +39,11 @@ await page.getByTestId('view-actors').click()
 await page.waitForTimeout(900)
 await shot('05-actors')
 
+await page.getByTestId('view-structure').click()
+await page.waitForTimeout(700)
+await page.locator('[data-node-id="platform"]').click()
+await shot('09-platform-chain')
+
 await page.getByTestId('open-economics').click()
 await page.waitForTimeout(400)
 await shot('06-economics')

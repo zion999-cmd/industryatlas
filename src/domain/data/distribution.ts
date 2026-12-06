@@ -45,6 +45,20 @@ export const distributionEntities: Entity[] = [
       economics: '平台收入 = 充值流水 + 广告收入 + 投流消耗；成本 = 带宽/CDN + 版权采购 + 运营 + 分成支出。',
       businessModel: '多边市场：一边吸引内容方供片，一边吸引观众付费，再用投流系统把流量卖给内容方。',
       risks: ['监管与内容安全责任', '同质化内容导致用户流失', '分账规则调整引发内容方流失'],
+      chain: {
+        certainty: 'assumption',
+        stages: [
+          { stage: 'upstream', nodeIds: ['distribution', 'cdn', 'payment-provider'], note: '内容供给、带宽与收款通道是平台的三条命脉。' },
+          { stage: 'offering', nodeIds: ['platform', 'multi-sided-market'], note: '平台卖的不是内容，而是「被看到的机会」。' },
+          { stage: 'acquisition', nodeIds: ['organic-traffic', 'paid-ads'], note: '内容方自己在帮平台买量：投流消耗越大，平台越赚。' },
+          { stage: 'customer', nodeIds: ['free-audience', 'paid-audience', 'advertiser'], note: '三边客户：看免费的人、付钱的人、买注意力的人。' },
+          { stage: 'revenue', nodeIds: ['money-in-recharge', 'money-ads', 'platform-commission'], note: '收入 = 充值流水 + 广告收入 + 抽成。' },
+          { stage: 'cost', nodeIds: ['cdn', 'money-share', 'talent-market'], note: '带宽、内容成本与人力，分账支出是可见的大头。' },
+          { stage: 'retention', nodeIds: ['membership', 'data-feedback'], note: '留存靠持续供片与推荐效率，数据是调优依据。' },
+        ],
+        gaps: ['只靠投流买量：内容方和平台一起给广告平台打工', '分账不透明：优质内容方流向别处'],
+        extensions: ['自制与定制内容', '海外发行', '广告代理与营销服务'],
+      },
     },
   },
   {

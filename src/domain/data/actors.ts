@@ -125,6 +125,20 @@ export const actorEntities: Entity[] = [
     economics: 'SaaS 毛利高，但模型调用成本会侵蚀毛利；用户留存是关键。',
     businessModel: '免费增值 → 订阅 → 企业版。',
     risks: ['被平台官方功能覆盖', '模型成本上涨', '获客成本高'],
+    chain: {
+      certainty: 'assumption',
+      stages: [
+        { stage: 'upstream', nodeIds: ['model-vendor', 'compute-rental'], note: '上游是模型能力与算力价格。' },
+        { stage: 'offering', nodeIds: ['all-in-one-workbench', 'asset-management'], note: '交付一套能稳定出片的软件。' },
+        { stage: 'acquisition', nodeIds: ['clip-content', 'freemium'], note: '用作品效果与免费额度获客。' },
+        { stage: 'customer', nodeIds: ['ai-studio', 'solo-creator'], note: '买家是要天天出片的团队和个人。' },
+        { stage: 'revenue', nodeIds: ['subscription', 'token-credits'], note: '订阅 + 生成额度，用量越大收入越高。' },
+        { stage: 'cost', nodeIds: ['money-token-cost'], note: '模型调用成本会直接侵蚀毛利。' },
+        { stage: 'retention', nodeIds: ['workflow', 'asset-accumulation'], note: '资产沉淀在工作台里，用户就很难搬走。' },
+      ],
+      gaps: ['只卖工具不收用量：客户用得越多你越亏', '功能被上游模型官方覆盖'],
+      extensions: ['企业版与私有化部署', '行业模板市场', '代运营服务'],
+    },
   }, true),
   role('software-reseller', '软件代理商', 'Software Reseller', 'L2', '代理卖别人的软件，赚差价或返点。不用研发，但要能拿到客户。', '以代理、分销、白标方式销售工具或算力，收入来自价差与返点；议价能力取决于销量而非技术。', {
     whoPays: '终端客户。',
@@ -146,6 +160,20 @@ export const actorEntities: Entity[] = [
     pricing: '按集计价、买断、分成。',
     economics: '人力密集，边际成本高；爆款分成是主要上行空间。',
     risks: ['剧本被压价', '同质化竞争', '抄袭争议'],
+    chain: {
+      certainty: 'assumption',
+      stages: [
+        { stage: 'upstream', nodeIds: ['ip-holder', 'market-demand'], note: '上游是版权与题材风向。' },
+        { stage: 'offering', nodeIds: ['script', 'topic-selection'], note: '交付物是能直接开拍的剧本。' },
+        { stage: 'acquisition', nodeIds: ['broker', 'community-ops'], note: '靠行业关系与口碑接单，很少投流。' },
+        { stage: 'customer', nodeIds: ['contractor', 'originator'], note: '客户是承制方与出品方。' },
+        { stage: 'revenue', nodeIds: ['money-service-fee', 'money-license'], note: '按集稿费，或买断 + 分成。' },
+        { stage: 'cost', nodeIds: ['talent-market'], note: '成本几乎全是编剧人力。' },
+        { stage: 'retention', nodeIds: ['asset-accumulation'], note: '稳定的卡点方法论就是复购理由。' },
+      ],
+      gaps: ['只按集数结算：写得快就赚，写得好不一定赚', '没有分成条款：爆款收益与你无关'],
+      extensions: ['联合出品', '自有 IP 改编', 'AI 辅助批量产能'],
+    },
   }),
   role('screenwriter', '编剧', 'Screenwriter', 'L3', '写故事的人。AI 能帮写，但会写“钱在哪一集收”的编剧更值钱。', '负责故事结构与台词；短剧编剧需理解付费卡点与竖屏节奏，常与制片、导演共同确定钩子密度。', {
     whoPays: '剧本公司、承制方、出品方。',

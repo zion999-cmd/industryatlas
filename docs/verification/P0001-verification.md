@@ -89,6 +89,7 @@ $ node scripts/prod-smoke（临时脚本）
 | `docs/screenshots/06-economics.png` | 经济模型抽屉（默认参数计算结果） |
 | `docs/screenshots/07-copilot.png` | Copilot 本地规则回答 + 地图联动（切到商业模式视角 + 打开 9.9 路径） |
 | `docs/screenshots/08-production-build.png` | 生产构建（`npm run serve`）实际渲染 |
+| `docs/screenshots/09-platform-chain.png` | 内容平台的经营链路解剖（上游 → 产品 → 获客 → 客户 → 收入 → 成本 → 复购） |
 
 ## 7. Copilot 真实模型调用状态
 
