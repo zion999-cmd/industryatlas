@@ -61,18 +61,43 @@
 - `opsToActions()` 的 `pickViewForNode` 使用 `current.viewId`；新增顺序操作测试确认不会重复切视图。
 - 代理运行期再次检查非本机绑定 + 服务端凭证，返回 503；Vite `host: true` 归一化为 `0.0.0.0` 并拒绝带凭证启动。新增单测。
 
-## 7. 测试结果
+## 7. 计算与情景一致性收口（2026-12-07）
+
+根据独立审查逐项核实（对照经济底稿）：
+
+| # | 问题 | 核实与修复 |
+|---|---|---|
+| 1 | EM11 首期贡献口径不一致 | **属实**。LTV 公式含首期 c，但累计曲线从 t=1 用 `c·keep^t` 起算；改为首期 `t=1` 确认 c、其后 `c·keep^(t-1)`。流失 100% 时 LTV 与曲线终点均为 c。 |
+| 2 | EM13 期初存量可能被扣成负数 | **属实**。新增 `start+expansion−contraction−churn ≥ 0` 校验；违反时返回 invalid + `cohort-revenue-negative`，不显示负存量；NRR 仍可 >100%。 |
+| 3 | EM16 残值口径不一致 | **属实**。残值只在观察期末一次性计入累计现金；ROI、回收期、期末累计三者同口径。覆盖「残值恰好使投资在期末回收」用例。 |
+| 4 | EM19 任一环节产能 0 被判非法 | **属实**。改为仅拒绝负数；0 产能输出瓶颈与吞吐为 0，状态 ok。 |
+| 5 | EM30 理论交叉点可能超出设备可用时间 | **属实**。新增「单设备可用小时」参数与「交叉点可达」结果；交叉点 > 可用小时时标记不可达并给出 `crosspoint-above-capacity`，图表只画到可用小时。 |
+| 6 | EM36 前端已覆盖固定成本时所需转化率为负 | **属实**。缺口 ≤0 时所需转化率为 0 并标记无需后端；后端贡献 ≤0 / 需求 >100% 时状态 infeasible。 |
+| 7 | EM38 图表合格率到 105% | **属实**。曲线改为 5%–100%，不超过概率上限。 |
+| 8 | EM49 情景隐式继承上一次修改 | **属实**。每个底稿情景按钮带完整 8 参数快照；连续任意顺序点击均得到各自结果；恢复基准会恢复全部参数。 |
+
+### 输入边界检查（20 个交互模型）
+
+- 空值/NaN：核心函数返回 `invalid`，UI 数值输入不回退为静默 0，并按参数 min/max 强制夹取；
+- 负数：除现金流/变化量等明确允许的变量外，均拒绝；
+- 零分母：分别返回 `undefined` / `invalid`，合法零值保持 `ok`；
+- 循环上限：EM14 月数 ≤120、EM16 月数 ≤240、EM17 年数 ≤60、EM29/EM30 小时 ≤744、EM11 曲线固定 61 期；
+- 图表与结果卡片共用同一 `EconOutput`，不单独复算。
+
+新增：经济单测 29 项（原 24 + 边界/收口 5 组）、E2E 工作区 11 项（新增情景顺序与 min/max/可达性）。复测：**195 单测 / 76 E2E**。
+
+## 8. 测试结果
 
 ```
 npm ci               → ok
 npx tsc --noEmit     → 0 error
-npx vitest run       → 190 passed
-npx playwright test  → 74 passed
+npx vitest run       → 195 passed
+npx playwright test  → 76 passed
 npm run validate     → 445 实体 / 858 关系 / 13 视角 / 50 经济模型 / 0 error
 npm run build        → ✓
 ```
 
-## 8. 截图
+## 9. 截图
 
 - `docs/screenshots/p0005-01-directory.png`
 - `p0005-02-gpu-own-vs-rent.png`
@@ -82,7 +107,7 @@ npm run build        → ✓
 - `p0005-06-english.png`
 - `p0005-07-copilot-economics.png`
 
-## 9. 已知限制
+## 10. 已知限制
 
 - 30 个静态模型只提供档案/公式/示例，不含参数交互；
 - EM17 的 IRR 保留底稿静态示例，不做数值求根；非传统现金流多解不在首期；
@@ -93,22 +118,22 @@ npm run build        → ✓
 - 图形为固定 SVG 表达，不是通用图表/仿真引擎；
 - 经济模型工作区在窄屏下仅做栅格收缩，未做移动端专门设计。
 
-## 10. 新克隆验证
+## 11. 新克隆验证
 
 在全新目录 clone `feat/p0005-economic-models`（`d042fac`）后执行：
 
 ```
 npm ci                → ok
 npx tsc --noEmit      → 0 error
-npx vitest run        → 190 passed
-npx playwright test   → 74 passed
+npx vitest run        → 195 passed
+npx playwright test   → 76 passed
 npm run validate      → 445 实体 / 858 关系 / 13 视角 / 50 EM / 16 来源 / 7 路径 / 0 error
 npm run build         → ✓
 ```
 
 三份知识底稿 SHA-256 与文首一致。
 
-## 11. 构建产物与凭证
+## 12. 构建产物与凭证
 
 - `dist/` 扫描 `sk-[A-Za-z0-9]{12,}`、`ATLAS_API_KEY=`、`apiKey=`：无匹配；
 - `.env` 仍被 gitignore；

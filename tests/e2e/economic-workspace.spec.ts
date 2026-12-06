@@ -67,6 +67,48 @@ test.describe('P0005 经济模型工作区', () => {
     await expect(result).toContainText('¥10,400')
   })
 
+  test('EM49 情景连续切换与修改后恢复基准', async ({ page }) => {
+    const result = page.getByTestId('econ-out-operatingResult')
+    const sequence: [string, string][] = [
+      ['econ-scenario-base', '¥5,000'],
+      ['econ-scenario-price-half', '¥5,400'],
+      ['econ-scenario-base', '¥5,000'],
+      ['econ-scenario-ad-minus-10', '¥10,000'],
+      ['econ-scenario-success-50', '¥5,400'],
+      ['econ-scenario-combined', '¥10,400'],
+      ['econ-scenario-price-half', '¥5,400'],
+      ['econ-scenario-base', '¥5,000'],
+    ]
+    for (const [id, expected] of sequence) {
+      await page.getByTestId(id).click()
+      await expect(result).toContainText(expected)
+    }
+
+    // 修改其他成本/镜头数/收入后点基准：必须恢复全部 8 个参数
+    const production = page.getByLabel('其他制作成本 数值')
+    await production.fill('99999')
+    await page.getByLabel('有效镜头需求 数值').fill('1')
+    await page.getByLabel('确认收入 数值').fill('1')
+    await page.getByTestId('econ-scenario-base').click()
+    await expect(production).toHaveValue('19200')
+    await expect(result).toContainText('¥5,000')
+  })
+
+  test('数值输入 min/max 真正生效，非法输入不产生 NaN', async ({ page }) => {
+    const price = page.getByLabel('单次生成价格 数值')
+    await price.fill('999999')
+    await expect(price).toHaveValue('10000')
+    await price.fill('')
+    await expect(price).toHaveValue('0')
+    await expect(page.getByTestId('econ-out-operatingResult')).not.toContainText('NaN')
+
+    // EM30：交叉点超过单设备可用小时 → 明确不可达
+    await page.getByTestId('econ-model-EM30').click()
+    await page.getByLabel('租用单价 数值').fill('0.55')
+    await expect(page.getByTestId('econ-out-crossReachable')).toContainText('不可达')
+    await expect(page.getByTestId('econ-detail')).toContainText('理论交叉点超过单设备可用小时')
+  })
+
   test('四种经济图表：交叉曲线、现金时序、分解条形、敏感性', async ({ page }) => {
     await page.getByTestId('econ-model-EM30').click()
     await expect(page.locator('.econ-chart-svg')).toBeVisible()

@@ -43,6 +43,11 @@ describe('EM 计算：底稿示例', () => {
     expect(em10({ spend: 30000, newCustomers: 0, monthlyContribution: 60 }).status).toBe('undefined')
     expect(em11({ monthlyContribution: 60, churnPercent: 5, cac: 300 }).results).toMatchObject({ ltv: 1200, netValue: 900, ratio: 4 })
     expect(em11({ monthlyContribution: 60, churnPercent: 0, cac: 300 }).status).toBe('infeasible')
+    // 首期贡献在 t=1 确认：100% 流失时 LTV 与累计曲线终点都等于首期贡献
+    const churnAll = em11({ monthlyContribution: 60, churnPercent: 100, cac: 300 })
+    expect(churnAll.results.ltv).toBe(60)
+    expect(churnAll.series![0].points[1].y).toBe(60)
+    expect(churnAll.series![0].points.at(-1)!.y).toBe(60)
   })
 
   it('EM13 NRR 允许超过 100%，起始为 0 时无定义', () => {
@@ -53,6 +58,11 @@ describe('EM 计算：底稿示例', () => {
     const grow = em13({ startMrr: 10000, newMrr: 0, expansion: 3000, contraction: 0, churn: 500 })
     expect(grow.results.nrr).toBe(125)
     expect(em13({ startMrr: 0, newMrr: 100, expansion: 0, contraction: 0, churn: 0 }).results.nrr).toBeNull()
+    // 收缩+流失不能把期初存量收入扣成负数（新增收入也不能掩盖）
+    const negative = em13({ startMrr: 10000, newMrr: 5000, expansion: 0, contraction: 2000, churn: 20000 })
+    expect(negative.status).toBe('invalid')
+    expect(negative.results.endMrr).toBeNull()
+    expect(negative.flags).toContain('cohort-revenue-negative')
   })
 
   it('EM14 现金与利润分离，资金缺口不归零', () => {
@@ -68,6 +78,12 @@ describe('EM 计算：底稿示例', () => {
     const roi = em16({ investment: 60000, monthlyCash: 10000, months: 12, residual: 0 })
     expect(roi.results.paybackMonths).toBe(6)
     expect(roi.results.roi).toBe(100)
+    // 残值只在观察期末实现：前 N-1 月不能借残值提前回收
+    const withResidual = em16({ investment: 60000, monthlyCash: 5000, months: 10, residual: 10000 })
+    expect(withResidual.results.paybackMonths).toBe(10)
+    expect(withResidual.results.endingCumulative).toBe(0)
+    expect(withResidual.results.roi).toBe(0)
+    expect(withResidual.series![0].points.at(-2)!.y).toBe(-15000)
     const npv = em17({ investment: 10000, annualCash: 6000, years: 2, discountPercent: 10 })
     expect(npv.results.npv).toBeCloseTo(413.22, 1)
   })
@@ -75,6 +91,10 @@ describe('EM 计算：底稿示例', () => {
   it('EM19/EM26 瓶颈与敏感性', () => {
     expect(em19({ stage1: 12, stage2: 8, stage3: 5, demand: 10 }).results).toMatchObject({ bottleneck: 5, throughput: 5 })
     expect(em19({ stage1: 12, stage2: 16, stage3: 9, demand: 10 }).results.throughput).toBe(9)
+    // 任一环节产能为 0：系统吞吐为 0，而不是非法输入
+    const zero = em19({ stage1: 12, stage2: 0, stage3: 5, demand: 10 })
+    expect(zero.status).toBe('ok')
+    expect(zero.results).toMatchObject({ bottleneck: 0, throughput: 0 })
     const sens = em26({ price: 99, variable: 70, quantity: 500, fixed: 10000, priceDeltaPercent: -10, cacDelta: 10 })
     expect(sens.results.baseProfit).toBe(4500)
     expect(sens.results.priceScenario).toBe(-450 + 0 + 0) // (89.1-70)*500-10000 = -450
@@ -88,8 +108,14 @@ describe('EM 计算：底稿示例', () => {
   })
 
   it('EM30/EM33 成本交叉', () => {
-    const own = em30({ purchase: 24000, salvage: 6000, months: 36, monthlyFixed: 300, hourlyVariable: 0.5, rentPrice: 3, hours: 400 })
-    expect(own.results).toMatchObject({ monthlyFixed: 800, crossHours: 320, ownCost: 1000, rentCost: 1200 })
+    const own = em30({ purchase: 24000, salvage: 6000, months: 36, monthlyFixed: 300, hourlyVariable: 0.5, rentPrice: 3, hours: 400, capacityHours: 744 })
+    expect(own.results).toMatchObject({ monthlyFixed: 800, crossHours: 320, crossReachable: 1, ownCost: 1000, rentCost: 1200 })
+    const above = em30({ purchase: 24000, salvage: 6000, months: 36, monthlyFixed: 300, hourlyVariable: 0.5, rentPrice: 0.55, hours: 100, capacityHours: 744 })
+    expect(above.results.crossHours).toBeGreaterThan(744)
+    expect(above.results.crossReachable).toBe(0)
+    expect(above.flags).toContain('crosspoint-above-capacity')
+    // 超过单设备可用小时视为非法使用场景
+    expect(em30({ purchase: 24000, salvage: 6000, months: 36, monthlyFixed: 300, hourlyVariable: 0.5, rentPrice: 3, hours: 800, capacityHours: 744 }).status).toBe('invalid')
     const api = em33({ apiUnit: 0.12, selfVariable: 0.03, selfFixed: 6000, quantity: 80000 })
     expect(api.results).toMatchObject({ apiCost: 9600, selfCost: 8400 })
     expect(api.results.crossQuantity).toBeCloseTo(66666.67, 1)
@@ -99,6 +125,15 @@ describe('EM 计算：底稿示例', () => {
     const result = em36({ orders: 500, frontPrice: 9.9, frontVariable: 0, backendContribution: 300, conversionPercent: 5, fixed: 65000 })
     expect(result.results.profit).toBe(-52550)
     expect(result.results.requiredConversion).toBeCloseTo(40.03, 1)
+    // 前端贡献覆盖固定成本：无需后端转化，所需转化率为 0
+    const covered = em36({ orders: 500, frontPrice: 9.9, frontVariable: 0, backendContribution: 300, conversionPercent: 0, fixed: 1000 })
+    expect(covered.status).toBe('ok')
+    expect(covered.results.requiredConversion).toBe(0)
+    expect(covered.flags).toContain('backend-not-required')
+    // 后端贡献不为正，缺口无法补足
+    expect(em36({ orders: 100, frontPrice: 9, frontVariable: 0, backendContribution: 0, conversionPercent: 100, fixed: 65000 }).status).toBe('infeasible')
+    // 所需转化率超过 100%：明确不可行
+    expect(em36({ orders: 10, frontPrice: 10, frontVariable: 0, backendContribution: 100, conversionPercent: 0, fixed: 100000 }).status).toBe('infeasible')
   })
 
   it('EM38 有效镜头成本；EM42 投流；EM44 IAA', () => {
@@ -108,6 +143,7 @@ describe('EM 计算：底稿示例', () => {
       costPerShot: 8,
     })
     expect(em38({ costPerAttempt: 2, successPercent: 0, targetShots: 100 }).status).toBe('undefined')
+    expect(Math.max(...em38({ costPerAttempt: 2, successPercent: 25, targetShots: 100 }).series![0].points.map((p) => p.x))).toBeLessThanOrEqual(100)
     const funnel = em42({ spend: 10000, cpm: 40, ctrPercent: 3, cvrPercent: 2 })
     expect(funnel.results).toMatchObject({ impressions: 250000, clicks: 7500, paidUsers: 150 })
     expect(funnel.results.cac).toBeCloseTo(66.67, 1)
@@ -128,6 +164,24 @@ describe('EM 计算：底稿示例', () => {
     expect(run({ successPercent: 50 })).toMatchObject({ generationCost: 400, productionCost: 19600, operatingResult: 5400 })
     expect(run({ adSpend: 45000 })).toMatchObject({ operatingResult: 10000 })
     expect(run({ generationPrice: 1, adSpend: 45000 })).toMatchObject({ operatingResult: 10400 })
+  })
+
+  it('EM49 底稿场景从完整基准参数出发，连续切换互不继承', () => {
+    const config = economicModelConfigById.get('EM49')!
+    const base = Object.fromEntries(config.params.map((p) => [p.key, p.defaultValue]))
+    const scenario = (id: string) => ({ ...base, ...config.scenarios!.find((s) => s.id === id)!.patch })
+    const result = (values: Record<string, number>) => em49(values).results.operatingResult
+
+    expect(result(scenario('base'))).toBe(5000)
+    expect(result(scenario('price-half'))).toBe(5400)
+    expect(result(scenario('success-50'))).toBe(5400)
+    expect(result(scenario('ad-minus-10'))).toBe(10000)
+    expect(result(scenario('combined'))).toBe(10400)
+
+    // 模拟“先改其他成本，再点底稿基准”：基准 patch 必须恢复全部 8 个参数
+    const dirty = { ...base, otherProduction: 99999, targetShots: 1, confirmedRevenue: 1 }
+    expect(result({ ...dirty, ...config.scenarios!.find((s) => s.id === 'base')!.patch })).toBe(5000)
+    expect(scenario('base')).toEqual(base)
   })
 })
 
@@ -150,6 +204,7 @@ describe('EM 计算：非法输入与状态', () => {
     expect(em02({ price: -1, variable: 20, quantity: 500, fixed: 10000 }).status).toBe('invalid')
     expect(em10({ spend: 100, newCustomers: 0, monthlyContribution: 60 }).status).toBe('undefined')
     expect(em38({ costPerAttempt: 2, successPercent: 0, targetShots: 100 }).status).toBe('undefined')
+    expect(Math.max(...em38({ costPerAttempt: 2, successPercent: 25, targetShots: 100 }).series![0].points.map((p) => p.x))).toBeLessThanOrEqual(100)
     expect(em42({ spend: 100, cpm: 0, ctrPercent: 3, cvrPercent: 2 }).status).toBe('invalid')
     expect(em42({ spend: 100, cpm: 40, ctrPercent: 3, cvrPercent: 0 }).status).toBe('ok')
     expect(em42({ spend: 100, cpm: 40, ctrPercent: 3, cvrPercent: 0 }).results.cac).toBeNull()
@@ -165,6 +220,44 @@ describe('EM 计算：非法输入与状态', () => {
   it('百分比超过 100% 对 NRR/ROI 等指标合法', () => {
     expect(em13({ startMrr: 10000, newMrr: 0, expansion: 5000, contraction: 0, churn: 0 }).results.nrr).toBe(150)
     expect(em16({ investment: 1000, monthlyCash: 2000, months: 12, residual: 0 }).results.roi).toBe(2300)
+  })
+})
+
+describe('20 个交互模型的输入边界', () => {
+  const NEGATIVE_ALLOWED = new Set(['monthlyCash', 'annualCash', 'priceDeltaPercent', 'cacDelta'])
+  it('NaN / 空值输入不会被当成 0，返回 invalid 而不是 NaN 结果', () => {
+    for (const config of ECONOMIC_MODEL_CONFIGS) {
+      const base = Object.fromEntries(config.params.map((param) => [param.key, param.defaultValue]))
+      const broken = { ...base, [config.params[0].key]: Number.NaN }
+      const output = ECONOMIC_COMPUTE[config.id](broken)
+      expect(output.status, config.id).toBe('invalid')
+      expect(JSON.stringify(output.results)).not.toContain('null')
+    }
+  })
+
+  it('min=0 的参数为负数时，除明确允许的现金流变量外均拒绝', () => {
+    for (const config of ECONOMIC_MODEL_CONFIGS) {
+      for (const param of config.params) {
+        if (param.min < 0 || NEGATIVE_ALLOWED.has(param.key)) continue
+        const base = Object.fromEntries(config.params.map((item) => [item.key, item.defaultValue]))
+        const output = ECONOMIC_COMPUTE[config.id]({ ...base, [param.key]: -1 })
+        expect(output.status, `${config.id}.${param.key}`).not.toBe('ok')
+      }
+    }
+  })
+
+  it('时间/循环参数有上限，异常值不会阻塞计算', () => {
+    expect(em14({ initialCash: 150000, monthlyCost: 100000, monthlyRevenue: 140000, collectionDelay: 3, months: 100000 }).status).toBe('invalid')
+    expect(em16({ investment: 60000, monthlyCash: 10000, months: 100000, residual: 0 }).status).toBe('invalid')
+    expect(em17({ investment: 10000, annualCash: 6000, years: 100000, discountPercent: 10 }).status).toBe('invalid')
+  })
+
+  it('零分母分别表达为 undefined / invalid，合法零值仍为 ok', () => {
+    expect(em10({ spend: 100, newCustomers: 0, monthlyContribution: 60 }).status).toBe('undefined')
+    expect(em38({ costPerAttempt: 2, successPercent: 0, targetShots: 100 }).status).toBe('undefined')
+    expect(em42({ spend: 100, cpm: 0, ctrPercent: 3, cvrPercent: 2 }).status).toBe('invalid')
+    expect(em03({ fixed: 0, unitContribution: 0, targetProfit: 0 })).toMatchObject({ status: 'ok', results: { breakEven: 0 } })
+    expect(em19({ stage1: 0, stage2: 0, stage3: 0, demand: 0 })).toMatchObject({ status: 'ok', results: { throughput: 0 } })
   })
 })
 

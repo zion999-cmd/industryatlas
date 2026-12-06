@@ -104,6 +104,10 @@ const FLAG_LABELS: Record<string, { zh: string; en: string }> = {
   'required-conversion-above-100': { zh: '所需后端转化率超过 100%，当前结构不可行', en: 'Required back-end conversion exceeds 100%; infeasible under this structure' },
   'zero-success-rate': { zh: '合格率为 0，无法得到有效镜头', en: 'Success rate is 0; no usable shots can be produced' },
   'zero-paid-users': { zh: '转化后没有付费用户，CAC 无定义', en: 'No paying users after conversion; CAC is undefined' },
+  'cohort-revenue-negative': { zh: '收缩与流失超过期初存量收入，存量不能为负', en: 'Contraction and churn exceed the starting cohort revenue; the cohort cannot go negative' },
+  'crosspoint-above-capacity': { zh: '理论交叉点超过单设备可用小时，无法靠增加使用小时实现', en: 'The theoretical crossover exceeds the available hours per device; it cannot be reached by using more hours' },
+  'backend-not-required': { zh: '前端贡献已覆盖固定成本，无需后端转化', en: 'Front-end contribution already covers fixed cost; no back-end conversion is required' },
+  'no-backend-contribution': { zh: '后端贡献不为正，无法补足前端缺口', en: 'Back-end contribution is not positive and cannot close the front-end gap' },
 }
 
 function flagLabel(flag: string, locale: 'zh-CN' | 'en'): string {
@@ -123,6 +127,8 @@ function formatEcon(value: number | null, format: EconFormat, locale: 'zh-CN' | 
       return `${value.toFixed(2).replace(/\.00$/, '')}×`
     case 'months':
       return locale === 'en' ? `${value.toFixed(1).replace(/\.0$/, '')} mo` : `${value.toFixed(1).replace(/\.0$/, '')} 个月`
+    case 'boolean':
+      return locale === 'en' ? (value ? 'Yes' : 'No') : value ? '可达' : '不可达'
     default:
       return value.toLocaleString(tag, { maximumFractionDigits: 2 })
   }
@@ -166,9 +172,14 @@ export function EconomicsDrawer({ atlas, onClose, initialModelId, onOpenEntity, 
   }, [initialModelId])
 
   const setParam = (key: string, value: number) => {
+    const spec = config?.params.find((param) => param.key === key)
+    if (!spec) return
+    // 空值/非法值不回退为静默 0；数值输入必须真正受 min/max 约束
+    if (!Number.isFinite(value)) return
+    const clamped = Math.min(spec.max, Math.max(spec.min, value))
     setValues((prev) => ({
       ...prev,
-      [selected.id]: { ...(prev[selected.id] ?? initialValues(selected.id)), [key]: value },
+      [selected.id]: { ...(prev[selected.id] ?? initialValues(selected.id)), [key]: clamped },
     }))
   }
 

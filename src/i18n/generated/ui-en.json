@@ -320,5 +320,11 @@
  "相关经济模型（公式与边界）": "Related economic models (formula and boundaries)",
  "问 Copilot 解释当前模型": "Ask Copilot to explain this model",
  "相关节点": "Related nodes",
- "EM38 使用独立合格率期望模型（每个合格镜头期望 1/合格率 次生成）；原有计算器中的「额外轮次」是额外批次假设，不是标准概率重试模型。": "EM38 uses an independent first-pass-yield expectation model (expected attempts per usable shot = 1 / yield). The extra rounds in the original calculator are an extra-batch assumption, not a standard probabilistic retry model."
+ "EM38 使用独立合格率期望模型（每个合格镜头期望 1/合格率 次生成）；原有计算器中的「额外轮次」是额外批次假设，不是标准概率重试模型。": "EM38 uses an independent first-pass-yield expectation model (expected attempts per usable shot = 1 / yield). The extra rounds in the original calculator are an extra-batch assumption, not a standard probabilistic retry model.",
+ "可达": "Reachable",
+ "不可达": "Not reachable",
+ "收缩与流失超过期初存量收入，存量不能为负": "Contraction and churn exceed the starting cohort revenue; the cohort cannot go negative",
+ "理论交叉点超过单设备可用小时，无法靠增加使用小时实现": "The theoretical crossover exceeds the available hours per device; it cannot be reached by using more hours",
+ "前端贡献已覆盖固定成本，无需后端转化": "Front-end contribution already covers fixed cost; no back-end conversion is required",
+ "后端贡献不为正，无法补足前端缺口": "Back-end contribution is not positive and cannot close the front-end gap"
 }
