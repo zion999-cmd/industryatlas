@@ -190,6 +190,12 @@ test.describe('P0003 收口', () => {
     await expect(drawer).toContainText('¥8')
     await expect(drawer).toContainText('CNY/clip')
 
+    // 把售价调到 0，单位贡献为负：英文异常结果不能回退中文
+    const card = page.getByTestId('calc-toolkit-direct')
+    await card.locator('input[type="number"]').first().fill('0')
+    await expect(card).toContainText('Cannot be reached by selling more units')
+    await expect(card).not.toContainText('无法通过增加销量实现')
+
     await page.getByTestId('close-economics').click()
     await page.getByTestId('locale-zh').click()
     await page.getByTestId('open-economics').click()

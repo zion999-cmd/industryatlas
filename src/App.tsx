@@ -10,6 +10,7 @@ import { RightPanel } from './ui/components/RightPanel'
 import { TopBar } from './ui/components/TopBar'
 import { EconomicsDrawer } from './ui/panels/EconomicsDrawer'
 import { ContrastsDrawer } from './ui/panels/ContrastsDrawer'
+import { XBrowser } from './ui/panels/XBrowser'
 import { useLocale } from './i18n/locale'
 import { useTr } from './i18n/ui'
 import { PathBar } from './ui/panels/PathBar'
@@ -23,6 +24,7 @@ export default function App() {
   const [state, dispatch] = useReducer(atlasReducer, initialState(shortDramaDomain.views[0].id))
   const [economicsOpen, setEconomicsOpen] = useState(false)
   const [contrastsOpen, setContrastsOpen] = useState(false)
+  const [xBrowserOpen, setXBrowserOpen] = useState(false)
   const view = atlas.viewById.get(state.viewId) ?? atlas.domain.views[0]
 
   useEffect(() => {
@@ -68,10 +70,18 @@ export default function App() {
           dispatch={dispatch}
           onOpenEconomics={() => setEconomicsOpen(true)}
           onOpenContrasts={() => setContrastsOpen(true)}
+          onOpenXBrowser={() => setXBrowserOpen(true)}
         />
 
         <main className="map-wrap">
-          <MapCanvas atlas={atlas} view={view} state={state} dispatch={dispatch} onOpenDossier={openDossier} />
+          <MapCanvas
+            atlas={atlas}
+            view={view}
+            state={state}
+            dispatch={dispatch}
+            onOpenDossier={openDossier}
+            onOpenXBrowser={() => setXBrowserOpen(true)}
+          />
 
           {state.notice ? (
             <div
@@ -92,6 +102,9 @@ export default function App() {
       {economicsOpen ? <EconomicsDrawer atlas={atlas} onClose={() => setEconomicsOpen(false)} /> : null}
       {contrastsOpen ? (
         <ContrastsDrawer atlas={atlas} state={state} dispatch={dispatch} onClose={() => setContrastsOpen(false)} />
+      ) : null}
+      {xBrowserOpen ? (
+        <XBrowser atlas={atlas} state={state} dispatch={dispatch} onClose={() => setXBrowserOpen(false)} />
       ) : null}
     </div>
   )

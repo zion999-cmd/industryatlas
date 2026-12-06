@@ -229,5 +229,15 @@
  "{name} 的关联节点": "Node related to {name}",
  "使用自定义凭证时必须同时填写模型服务地址。": "A model endpoint is required when using your own credentials.",
  "使用自定义凭证时必须同时填写模型名称。": "A model name is required when using your own credentials.",
- "服务端模型地址未配置或非法（ATLAS_BASE_URL）。": "The server model endpoint is missing or invalid (ATLAS_BASE_URL)."
+ "服务端模型地址未配置或非法（ATLAS_BASE_URL）。": "The server model endpoint is missing or invalid (ATLAS_BASE_URL).",
+ "分组浏览横切知识": "Browse cross-cutting knowledge by group",
+ "展开其余 {count} 个节点": "Show all {count} remaining nodes",
+ "收起本层": "Collapse this layer",
+ "横切体系 X · 按分组浏览全部知识": "Cross-cutting system X · browse all knowledge by group",
+ "横切知识跨所有层级，共 {count} 个实体。按现有分组查看；需要时可把某一组临时展开到地图上，不会一次铺开全部节点。": "Cross-cutting knowledge spans every layer: {count} entities. Browse by existing groups, and expand a group onto the map only when needed — never all at once.",
+ "从地图收起": "Remove from map",
+ "在地图上展开本组": "Expand this group on the map",
+ "{label}：当前视角纳入 {visible} / 该层知识总数 {total}。点击展开或收起该层。": "{label}: {visible} included in this view / {total} total in this layer. Click to expand or collapse.",
+ "视角展示 {visible} / 知识总数 {total}": "{visible} in view / {total} total",
+ "数字是「当前视角纳入 / 该层知识总数」，不是肉眼可见数量（缩小会隐藏非锚点）。点 L0–L4 展开或收起整层；X 横切体系按分组浏览。": "Numbers mean \"included in this view / total knowledge in this layer\", not what is visible at the current zoom (zooming out hides non-anchor nodes). Click L0–L4 to expand or collapse a layer; browse cross-cutting X by group."
 }

@@ -59,17 +59,71 @@ export interface GroupBoxData extends Record<string, unknown> {
   label: string
   hint?: string
   labelWidth?: number
+  level?: {
+    id: string
+    shown: number
+    total: number
+    hidden: number
+    expanded: boolean
+  }
+  onToggleLevel?: (levelId: string) => void
+  onBrowseX?: () => void
 }
 
 export type GroupFlowNode = Node<GroupBoxData, 'groupBox'>
 
 export function GroupBox({ data }: NodeProps<GroupFlowNode>) {
+  const t = useTr()
+  const level = data.level
+  const isX = level?.id === 'X'
   return (
     <div className="group-box" style={{ width: '100%', height: '100%' }}>
       <span className="group-label" style={{ width: data.labelWidth ?? 168 }}>
         {data.label}
         {data.hint ? <span className="g-hint">{data.hint}</span> : null}
       </span>
+      {level ? (
+        <span className="g-actions">
+          {isX ? (
+            <button
+              type="button"
+              className="g-toggle"
+              data-testid="group-browse-x"
+              onClick={(event) => {
+                event.stopPropagation()
+                data.onBrowseX?.()
+              }}
+            >
+              {t('分组浏览横切知识')}
+            </button>
+          ) : level.hidden > 0 ? (
+            <button
+              type="button"
+              className="g-toggle"
+              data-testid={`group-expand-${level.id}`}
+              onClick={(event) => {
+                event.stopPropagation()
+                data.onToggleLevel?.(level.id)
+              }}
+            >
+              {t('展开其余 {count} 个节点', { count: level.hidden })}
+            </button>
+          ) : null}
+          {level.expanded && !isX ? (
+            <button
+              type="button"
+              className="g-toggle"
+              data-testid={`group-collapse-${level.id}`}
+              onClick={(event) => {
+                event.stopPropagation()
+                data.onToggleLevel?.(level.id)
+              }}
+            >
+              {t('收起本层')}
+            </button>
+          ) : null}
+        </span>
+      ) : null}
     </div>
   )
 }

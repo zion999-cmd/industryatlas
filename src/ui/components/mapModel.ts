@@ -44,7 +44,10 @@ const collides = (a: PlacedNode, b: PlacedNode): boolean =>
  * 同时默认状态仍然只显示视角内的节点，不会退化成「全量节点 + 全量连线」。
  */
 export function buildMapModel(atlas: AtlasIndex, view: ViewDef, state: AtlasState): ChartLayoutResult {
-  const base = layoutView(atlas, view)
+  const base = layoutView(atlas, view, {
+    expandedLevels: state.expandedLevels,
+    expandedXClusters: state.expandedXClusters,
+  })
   const baseIds = base.nodes.map((n) => n.id)
   const baseSet = new Set(baseIds)
 

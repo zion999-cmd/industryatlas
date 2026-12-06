@@ -2,6 +2,7 @@ import type { AtlasIndex } from '../../core/atlas'
 import type { AtlasAction, AtlasState } from '../../core/state'
 import { useTr } from '../../i18n/ui'
 import { focusNode } from '../lib/navigate'
+import { levelCounts, supportsLevelExpansion } from '../../core/level'
 
 interface Props {
   atlas: AtlasIndex
@@ -9,27 +10,23 @@ interface Props {
   dispatch: (action: AtlasAction) => void
   onOpenEconomics: () => void
   onOpenContrasts: () => void
+  onOpenXBrowser: () => void
 }
 
-export function LeftRail({ atlas, state, dispatch, onOpenEconomics, onOpenContrasts }: Props) {
+export function LeftRail({ atlas, state, dispatch, onOpenEconomics, onOpenContrasts, onOpenXBrowser }: Props) {
   const t = useTr()
   const view = atlas.viewById.get(state.viewId)!
   const levels = [...atlas.domain.meta.levels].sort((a, b) => a.order - b.order)
+  const counts = new Map(levelCounts(atlas, view, state).map((count) => [count.levelId, count]))
+  const canExpand = supportsLevelExpansion(view)
 
   const focusLevel = (levelId: string) => {
-    const first = atlas.domain.entities.find((e) => e.levelId === levelId && e.anchor)
-    dispatch({ type: 'switchView', viewId: 'structure' })
     if (levelId === 'X') {
-      dispatch({ type: 'switchView', viewId: 'risk' })
+      onOpenXBrowser()
       return
     }
-    const ids = atlas.domain.entities
-      .filter((e) => e.levelId === levelId)
-      .slice(0, 12)
-      .map((e) => e.id)
-    const level = atlas.levelById.get(levelId)
-    dispatch({ type: 'highlight', nodeIds: ids, label: t('{level} 这一层的主要节点', { level: level?.label ?? levelId }) })
-    if (first) dispatch({ type: 'select', nodeId: first.id, label: first.name })
+    if (!canExpand) dispatch({ type: 'switchView', viewId: 'structure' })
+    dispatch({ type: 'toggleLevel', levelId })
   }
 
   const legendKinds = view.relationKinds
@@ -50,26 +47,36 @@ export function LeftRail({ atlas, state, dispatch, onOpenEconomics, onOpenContra
         <h2 className="section-title">{t('认知地图导航')}</h2>
         <div className="level-list">
           {levels.map((level) => {
-            const count = atlas.domain.entities.filter((e) =>
-              level.id === 'X' ? e.levelId === 'X' || !e.levelId : e.levelId === level.id,
-            ).length
+            const count = counts.get(level.id)
+            const visible = count?.visible ?? 0
+            const total = count?.total ?? 0
+            const expanded = count?.expanded ?? false
             return (
               <button
                 key={level.id}
-                className="level-item"
+                className={`level-item ${expanded ? 'expanded' : ''}`}
                 onClick={() => focusLevel(level.id)}
-                title={level.summary}
+                title={t('{label}：当前视角纳入 {visible} / 该层知识总数 {total}。点击展开或收起该层。', {
+                  label: level.label,
+                  visible,
+                  total,
+                })}
                 data-testid={`level-${level.id}`}
               >
                 <span className="lv">{level.id}</span>
                 <span className="lv-name">{level.label}</span>
-                <span className="lv-count">{count}</span>
+                <span className="lv-count" aria-label={t('视角展示 {visible} / 知识总数 {total}', { visible, total })}>
+                  {visible} / {total}
+                </span>
+                <span className="lv-toggle" aria-hidden>
+                  {level.id === 'X' ? '⋯' : expanded ? '−' : '+'}
+                </span>
               </button>
             )
           })}
         </div>
         <p className="rail-note" style={{ marginTop: 8 }}>
-          {t('点层级会回到产业结构视角，并高亮这一层的主要节点。')}
+          {t('数字是「当前视角纳入 / 该层知识总数」，不是肉眼可见数量（缩小会隐藏非锚点）。点 L0–L4 展开或收起整层；X 横切体系按分组浏览。')}
         </p>
       </section>
 

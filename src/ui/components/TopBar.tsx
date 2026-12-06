@@ -70,6 +70,7 @@ export function TopBar({ atlas, state, dispatch, onOpenEconomics, onOpenContrast
             dispatch({ type: 'reset' })
           }}
           title={t('清空当前选择与路径')}
+          data-testid="reset"
         >
           {t('重置')}
         </button>

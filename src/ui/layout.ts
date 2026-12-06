@@ -21,6 +21,14 @@ export interface GroupBox {
   width: number
   height: number
   color?: string
+  /** 产业结构层级带：用于展示「展示/总数」与展开入口 */
+  level?: {
+    id: string
+    shown: number
+    total: number
+    hidden: number
+    expanded: boolean
+  }
 }
 
 export interface ViewLayoutResult {
@@ -36,6 +44,8 @@ const GAP_X = 18
 const GAP_Y = 16
 
 const pad = 24
+/** 层带顶部为展开控件预留的高度（控件必须位于组节点盒内才能接收点击） */
+const BAND_HEADER = 30
 
 function placeRow(ids: string[], startX: number, y: number, out: PlacedNode[], perRow: number) {
   ids.forEach((id, i) => {
@@ -52,8 +62,29 @@ function placeRow(ids: string[], startX: number, y: number, out: PlacedNode[], p
   return Math.ceil(ids.length / perRow)
 }
 
-function stackLayout(atlas: AtlasIndex, view: ViewDef): ViewLayoutResult {
-  const ids = viewNodeIds(atlas, view)
+export interface LayoutOptions {
+  /** 完整展开的层级（仅产业结构使用） */
+  expandedLevels?: string[]
+  /** 展开到地图上的横切 Cluster */
+  expandedXClusters?: string[]
+}
+
+function stackLayout(atlas: AtlasIndex, view: ViewDef, options: LayoutOptions = {}): ViewLayoutResult {
+  const baseIds = viewNodeIds(atlas, view)
+  const ids = [...baseIds]
+  const push = (id: string) => {
+    if (!ids.includes(id)) ids.push(id)
+  }
+  for (const levelId of options.expandedLevels ?? []) {
+    atlas.domain.entities
+      .filter((entity) => (levelId === 'X' ? !entity.levelId || entity.levelId === 'X' : entity.levelId === levelId))
+      .forEach((entity) => push(entity.id))
+  }
+  for (const clusterId of options.expandedXClusters ?? []) {
+    atlas.domain.entities
+      .filter((entity) => (!entity.levelId || entity.levelId === 'X') && entity.clusterId === clusterId)
+      .forEach((entity) => push(entity.id))
+  }
   const nodes: PlacedNode[] = []
   const groups: GroupBox[] = []
   const levels = [...atlas.domain.meta.levels].sort((a, b) => a.order - b.order)
@@ -70,6 +101,10 @@ function stackLayout(atlas: AtlasIndex, view: ViewDef): ViewLayoutResult {
       return e.levelId === level.id
     })
     if (inLevel.length === 0) continue
+    const total = atlas.domain.entities.filter((entity) =>
+      level.id === 'X' ? !entity.levelId || entity.levelId === 'X' : entity.levelId === level.id,
+    ).length
+    const shown = baseIds.filter((id) => inLevel.includes(id)).length
 
     // 同一层内按分组排序，视觉上成块
     const clusterOrder = new Map(atlas.domain.meta.clusters.map((c, i) => [c.id, i]))
@@ -82,19 +117,27 @@ function stackLayout(atlas: AtlasIndex, view: ViewDef): ViewLayoutResult {
     })
 
     const rows = Math.ceil(sorted.length / perRow)
-    const bandHeight = rows * (NODE_H + GAP_Y) + pad * 1.2
+    const bandHeight = rows * (NODE_H + GAP_Y) + pad * 1.2 + BAND_HEADER
     const bandWidth = Math.min(sorted.length, perRow) * (NODE_W + GAP_X) + pad
+    const expanded = level.id === 'X' ? (options.expandedXClusters ?? []).length > 0 : (options.expandedLevels ?? []).includes(level.id)
     groups.push({
       id: `band-${level.id}`,
-      label: `${level.id} ${level.label}`,
+      label: `${level.id} ${level.label} · ${inLevel.length}/${total}`,
       hint: level.summary,
+      level: {
+        id: level.id,
+        shown,
+        total,
+        hidden: Math.max(total - inLevel.length, 0),
+        expanded,
+      },
       x: -pad / 2,
       y: y - pad / 2,
       width: bandWidth,
       height: bandHeight,
       color: atlas.clusterById.get(sorted[0] ? atlas.entityById.get(sorted[0])!.clusterId : 'infra')?.color,
     })
-    placeRow(sorted, 0, y + 8, nodes, perRow)
+    placeRow(sorted, 0, y + 8 + BAND_HEADER, nodes, perRow)
     y += bandHeight + bandGap
     maxWidth = Math.max(maxWidth, bandWidth)
   }
@@ -234,7 +277,7 @@ function radialLayout(atlas: AtlasIndex, view: ViewDef): ViewLayoutResult {
   }
 }
 
-export function layoutView(atlas: AtlasIndex, view: ViewDef): ViewLayoutResult {
+export function layoutView(atlas: AtlasIndex, view: ViewDef, options: LayoutOptions = {}): ViewLayoutResult {
   switch (view.layout) {
     case 'pipeline':
       return pipelineLayout(atlas, view)
@@ -244,7 +287,7 @@ export function layoutView(atlas: AtlasIndex, view: ViewDef): ViewLayoutResult {
       return radialLayout(atlas, view)
     case 'stack':
     default:
-      return stackLayout(atlas, view)
+      return stackLayout(atlas, view, options)
   }
 }
 

@@ -19,6 +19,7 @@ import { translate } from '../../i18n/ui'
 import type { AtlasAction, AtlasState, ZoomTier } from '../../core/state'
 import type { EntityId } from '../../core/types'
 import { buildMapModel, pipelineOrder } from './mapModel'
+import { expandedLevelIds } from '../../core/level'
 import type { ViewDef } from '../../core/types'
 import { AtlasNode, GroupBox, type AtlasFlowNode, type GroupFlowNode } from './AtlasNode'
 
@@ -28,6 +29,7 @@ interface Props {
   state: AtlasState
   dispatch: (action: AtlasAction) => void
   onOpenDossier: () => void
+  onOpenXBrowser: () => void
 }
 
 const nodeTypes = { atlas: AtlasNode, groupBox: GroupBox }
@@ -38,7 +40,7 @@ function tierOf(zoom: number): ZoomTier {
   return 'near'
 }
 
-function MapInner({ atlas, view, state, dispatch, onOpenDossier }: Props) {
+function MapInner({ atlas, view, state, dispatch, onOpenDossier, onOpenXBrowser }: Props) {
   const { fitView, setCenter } = useReactFlow()
   const lastTier = useRef<ZoomTier>(state.zoomTier)
 
@@ -61,6 +63,11 @@ function MapInner({ atlas, view, state, dispatch, onOpenDossier }: Props) {
   )
   const highlightSet = useMemo(() => new Set(state.highlightIds), [state.highlightIds])
   const extraSet = useMemo(() => new Set(layout.extraIds), [layout.extraIds])
+  // 用户主动展开的层级节点必须始终可见，不能被语义缩放当成「非锚点」藏起来
+  const expandedSet = useMemo(
+    () => new Set(expandedLevelIds(atlas, view, state)),
+    [atlas, view, state],
+  )
 
   const pathEdges = useMemo(() => {
     if (!state.pathId) return new Set<string>()
@@ -78,7 +85,14 @@ function MapInner({ atlas, view, state, dispatch, onOpenDossier }: Props) {
       id: g.id,
       type: 'groupBox',
       position: { x: g.x, y: g.y },
-      data: { label: g.label, hint: g.hint, labelWidth: Math.min(g.width, 360) },
+      data: {
+        label: g.label,
+        hint: g.hint,
+        labelWidth: Math.min(g.width, 360),
+        level: g.level,
+        onToggleLevel: (levelId: string) => dispatch({ type: 'toggleLevel', levelId }),
+        onBrowseX: onOpenXBrowser,
+      },
       style: { width: g.width, height: g.height, zIndex: 0 },
       draggable: false,
       selectable: false,
@@ -89,7 +103,7 @@ function MapInner({ atlas, view, state, dispatch, onOpenDossier }: Props) {
       if (p.extra) return true
       if (state.zoomTier === 'far') {
         const entity = atlas.entityById.get(p.id)
-        return Boolean(entity?.anchor) || p.id === focusId || highlightSet.has(p.id)
+        return Boolean(entity?.anchor) || p.id === focusId || highlightSet.has(p.id) || expandedSet.has(p.id)
       }
       return true
     })
@@ -127,7 +141,7 @@ function MapInner({ atlas, view, state, dispatch, onOpenDossier }: Props) {
     })
 
     return [...groupNodes, ...entityNodes]
-  }, [atlas, layout, state.zoomTier, focusId, neighborSet, highlightSet, view.layout])
+  }, [atlas, layout, state.zoomTier, focusId, neighborSet, highlightSet, expandedSet, view.layout, dispatch, onOpenXBrowser])
 
   const edges = useMemo<Edge[]>(() => {
     const primary = new Set(view.primaryKinds ?? view.relationKinds)

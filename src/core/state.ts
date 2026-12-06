@@ -1,4 +1,4 @@
-import type { EntityId, PathId, ViewId } from './types'
+import type { EntityId, LevelId, PathId, ViewId } from './types'
 
 export type ZoomTier = 'far' | 'mid' | 'near'
 export type RightPanelTab = 'dossier' | 'copilot'
@@ -17,6 +17,10 @@ export interface AtlasState {
   highlightLabel: string | null
   /** 已展开的邻居：nodeId → 展开层数（1 或 2） */
   expandedDepth: Record<EntityId, number>
+  /** 产业结构里完整展开的层级（与邻居展开是两件事） */
+  expandedLevels: LevelId[]
+  /** 横切体系里展开到地图上的 Cluster 分组 */
+  expandedXClusters: string[]
   pathId: PathId | null
   pathStepIndex: number
   trail: TrailEntry[]
@@ -35,6 +39,8 @@ export const initialState = (viewId: ViewId): AtlasState => ({
   highlightIds: [],
   highlightLabel: null,
   expandedDepth: {},
+  expandedLevels: [],
+  expandedXClusters: [],
   pathId: null,
   pathStepIndex: 0,
   trail: [],
@@ -54,6 +60,9 @@ export type AtlasAction =
   | { type: 'highlight'; nodeIds: EntityId[]; label?: string | null }
   | { type: 'expandNeighbors'; nodeId: EntityId; depth?: number }
   | { type: 'collapseNeighbors'; nodeId: EntityId }
+  | { type: 'toggleLevel'; levelId: LevelId }
+  | { type: 'toggleXCluster'; clusterId: string }
+  | { type: 'collapseAllLevels' }
   | { type: 'compare'; nodeIds: EntityId[] }
   | { type: 'clearCompare' }
   | { type: 'showPath'; pathId: PathId }
@@ -138,6 +147,26 @@ export function atlasReducer(state: AtlasState, action: AtlasAction): AtlasState
       delete next[action.nodeId]
       return { ...state, expandedDepth: next }
     }
+    case 'toggleLevel': {
+      const has = state.expandedLevels.includes(action.levelId)
+      return {
+        ...state,
+        expandedLevels: has
+          ? state.expandedLevels.filter((id) => id !== action.levelId)
+          : [...state.expandedLevels, action.levelId],
+      }
+    }
+    case 'toggleXCluster': {
+      const has = state.expandedXClusters.includes(action.clusterId)
+      return {
+        ...state,
+        expandedXClusters: has
+          ? state.expandedXClusters.filter((id) => id !== action.clusterId)
+          : [...state.expandedXClusters, action.clusterId],
+      }
+    }
+    case 'collapseAllLevels':
+      return { ...state, expandedLevels: [], expandedXClusters: [] }
     case 'compare':
       return { ...state, compareIds: action.nodeIds, tab: 'dossier' }
     case 'clearCompare':
