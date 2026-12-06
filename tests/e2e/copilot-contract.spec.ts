@@ -165,4 +165,6 @@ test('无选中节点时，Copilot 请求里带的是详细知识而不是节点
   expect(probe.certainty).toBe(true)
   // 新增知识：概念辨析也要进入模型上下文
   expect(probe.contrast).toBe(true)
+  expect(probe.productCatalog).toBe(true)
+  expect(probe.productEvidence).toBe(true)
 })

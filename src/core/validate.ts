@@ -173,6 +173,64 @@ export function validateDomain(domain: Domain, atlas: AtlasIndex): ValidationIss
     })
   }
 
+  // P0002 商品图谱：目录、样本、来源与演示模型的一致性
+  const familyIds = new Set((domain.productFamilies ?? []).map((f) => f.id))
+  const sampleIds = new Set((domain.marketSamples ?? []).map((m) => m.id))
+  const sourceIds = new Set((domain.sources ?? []).map((s) => s.id))
+  const catalogIds = new Set<string>()
+  for (const entry of domain.productCatalog ?? []) {
+    if (catalogIds.has(entry.id)) err('catalog.duplicate-id', `商品目录 id 重复：${entry.id}`)
+    catalogIds.add(entry.id)
+    if (!/^P\d{2}$/.test(entry.id)) err('catalog.bad-id', `商品目录 id 格式异常：${entry.id}`)
+    if (!familyIds.has(entry.familyId)) {
+      err('catalog.unknown-family', `商品 ${entry.id} 的族不存在：${entry.familyId}`)
+    }
+    if (entry.entityIds.length === 0) err('catalog.no-entity', `商品 ${entry.id} 没有映射任何实体`)
+    for (const id of entry.entityIds) {
+      if (!atlas.entityById.has(id)) err('catalog.unknown-entity', `商品 ${entry.id} 映射到不存在的实体：${id}`)
+    }
+    for (const id of entry.sampleIds ?? []) {
+      if (!sampleIds.has(id)) err('catalog.unknown-sample', `商品 ${entry.id} 引用了不存在的样本：${id}`)
+    }
+    for (const id of entry.sourceIds ?? []) {
+      if (!sourceIds.has(id)) err('catalog.unknown-source', `商品 ${entry.id} 引用了不存在的来源：${id}`)
+    }
+  }
+  if (domain.productCatalog && domain.productCatalog.length < 64) {
+    err('catalog.too-few', `商品目录只有 ${domain.productCatalog.length} 条，应覆盖 P01–P64`)
+  }
+  for (const sample of domain.marketSamples ?? []) {
+    for (const id of sample.sourceIds) {
+      if (!sourceIds.has(id)) err('sample.unknown-source', `样本 ${sample.id} 引用了不存在的来源：${id}`)
+    }
+  }
+  for (const source of domain.sources ?? []) {
+    if (!/^https?:\/\//.test(source.url)) err('source.bad-url', `来源 ${source.id} 的链接不是 http(s)：${source.url}`)
+  }
+  for (const model of domain.economicModels ?? []) {
+    if (!/^H\d{2}$/.test(model.id)) err('model.bad-id', `经济模型 id 格式异常：${model.id}`)
+    if (model.entityId && !atlas.entityById.has(model.entityId)) {
+      err('model.unknown-entity', `经济模型 ${model.id} 指向不存在的实体：${model.entityId}`)
+    }
+    if (model.params.length === 0 || model.results.length === 0) {
+      err('model.empty', `经济模型 ${model.id} 缺少参数或结果`)
+    }
+    for (const result of model.results) {
+      if (!Number.isFinite(result.value)) err('model.bad-result', `经济模型 ${model.id} 的结果 ${result.label} 不是有效数字`)
+    }
+    if (!model.formula.trim()) err('model.no-formula', `经济模型 ${model.id} 缺少公式说明`)
+  }
+  for (const e of domain.entities) {
+    const evidence = e.profile?.marketEvidence
+    if (!evidence) continue
+    for (const id of evidence.sampleIds ?? []) {
+      if (!sampleIds.has(id)) err('entity.unknown-sample', `实体 ${e.id} 引用了不存在的市场样本：${id}`)
+    }
+    for (const id of evidence.sourceIds ?? []) {
+      if (!sourceIds.has(id)) err('entity.unknown-source-ref', `实体 ${e.id} 引用了不存在的来源：${id}`)
+    }
+  }
+
   // 覆盖度：每个层级至少 3 个节点；每个关系统型至少被使用一次
   for (const level of domain.meta.levels.filter((l) => l.id !== 'X')) {
     const count = domain.entities.filter((e) => e.levelId === level.id).length

@@ -101,6 +101,16 @@ try {
   await shot('15-contrasts')
   await page.getByTestId('close-contrasts').click()
 
+  await gotoView('products')
+  await shot('16-products')
+
+  await page.locator('[data-node-id="p15-oss-gui-repack"]').click()
+  await page.waitForTimeout(700)
+  await shot('17-product-dossier')
+
+  await gotoView('analysis')
+  await shot('18-product-economics')
+
   await page.getByTestId('open-economics').click()
   await page.waitForTimeout(400)
   await shot('06-economics')

@@ -1,7 +1,7 @@
 import type { AtlasIndex } from '../../core/atlas'
 import { entityName } from '../../core/atlas'
 import type { AtlasAction, AtlasState } from '../../core/state'
-import { CERTAINTY_LABEL, type Entity, type Profile } from '../../core/types'
+import { CERTAINTY_LABEL, EVIDENCE_GRADE_LABEL, type Entity, type Profile } from '../../core/types'
 import { focusNode } from '../lib/navigate'
 
 const FIELD_LABELS: Record<keyof Profile, string> = {
@@ -21,6 +21,7 @@ const FIELD_LABELS: Record<keyof Profile, string> = {
   relatedConcepts: '关联概念',
   cases: '典型案例',
   chain: '经营链路',
+  marketEvidence: '市场证据',
 }
 
 const STAGE_LABELS: Record<string, string> = {
@@ -33,7 +34,7 @@ const STAGE_LABELS: Record<string, string> = {
   retention: '复购与后端',
 }
 
-const HIDDEN_FIELDS: (keyof Profile)[] = ['relatedConcepts', 'cases', 'chain']
+const HIDDEN_FIELDS: (keyof Profile)[] = ['relatedConcepts', 'cases', 'chain', 'marketEvidence']
 
 interface Props {
   atlas: AtlasIndex
@@ -72,6 +73,9 @@ function EntityDossier({
   const relations = [...(atlas.outgoing.get(entity.id) ?? []), ...(atlas.incoming.get(entity.id) ?? [])]
   const relatedContrasts = (atlas.domain.contrasts ?? []).filter((contrast) =>
     contrast.items.some((item) => item.entityId === entity.id),
+  )
+  const catalogEntries = (atlas.domain.productCatalog ?? []).filter((entry) =>
+    entry.entityIds.includes(entity.id),
   )
 
   return (
@@ -160,6 +164,72 @@ function EntityDossier({
                 </button>
               ))}
             </div>
+          </>
+        ) : null}
+
+        {catalogEntries.length > 0 ? (
+          <>
+            <h4 className="sub-title">商品档案（产业商品图谱）</h4>
+            {catalogEntries.map((entry) => {
+              const family = atlas.domain.productFamilies.find((f) => f.id === entry.familyId)
+              const samples = (entry.sampleIds ?? [])
+                .map((id) => atlas.domain.marketSamples.find((m) => m.id === id))
+                .filter((m): m is NonNullable<typeof m> => Boolean(m))
+              const refs = (entry.sourceIds ?? [])
+                .map((id) => atlas.domain.sources.find((s) => s.id === id))
+                .filter((s): s is NonNullable<typeof s> => Boolean(s))
+              return (
+                <div className="product-card" key={entry.id} data-testid={`product-${entry.id}`}>
+                  <div className="product-head">
+                    <span className="tag accent">{entry.id}</span>
+                    <span className="tag">{family?.label ?? entry.familyId}</span>
+                    <span className={`tag ${entry.grade === 'S' ? 'accent' : 'warn'}`}>
+                      {EVIDENCE_GRADE_LABEL[entry.grade]}
+                    </span>
+                  </div>
+                  <div className="product-offering">交易标的：{entry.offering}</div>
+                  {entry.note ? <div className="product-note">{entry.note}</div> : null}
+                  {samples.length > 0 ? (
+                    <div className="product-samples">
+                      <div className="product-sub">市场观察样本（只证明存在，不证明效果或盈利）</div>
+                      {samples.map((sample) => (
+                        <div className="product-sample" key={sample.id}>
+                          <span className="tag">{sample.id}</span>
+                          <div>
+                            <div className="product-sample-channel">{sample.channel}</div>
+                            <div className="product-sample-text">{sample.observed}</div>
+                            <div className="product-sample-meta">支持：{sample.supports}</div>
+                            <div className="product-sample-meta">仍未知：{sample.unknown}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="product-sub">没有对应的公开样本：这是机制性商品类型，不能当作在售 SKU 统计。</div>
+                  )}
+                  {refs.length > 0 ? (
+                    <div className="product-sources">
+                      {refs.map((source) => (
+                        <a
+                          key={source.id}
+                          className="source-link"
+                          href={source.url}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                        >
+                          {source.id} · {source.name}
+                        </a>
+                      ))}
+                    </div>
+                  ) : null}
+                  <div className="product-cannot">
+                    不能推出：{entry.grade === 'S' || entry.grade === 'R'
+                      ? '页面存在或媒体报道不代表效果、销量、实际利润或已履行许可。'
+                      : '这是机制性描述，不代表真实商家已实施或已盈利。'}
+                  </div>
+                </div>
+              )
+            })}
           </>
         ) : null}
 

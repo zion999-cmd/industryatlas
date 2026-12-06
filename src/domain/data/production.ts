@@ -27,6 +27,9 @@ const step = (
     whoProduces: extra.whoProduces ?? '承制团队、AI 生成工作室、导演与制片。',
     inputs: extra.inputs,
     outputs: extra.outputs,
+    pricing: extra.pricing,
+    economics: extra.economics,
+    businessModel: extra.businessModel,
     risks: extra.risks ?? ['上游信息不全导致返工', '该环节成为整条流水线的瓶颈'],
   },
 })
@@ -48,6 +51,8 @@ export const productionEntities: Entity[] = [
     whoProduces: '编剧、剧本生产商、AI 辅助编剧工具',
     inputs: ['题材方向', '人物与世界观设定'],
     outputs: ['分集剧本', '台词与情绪节点'],
+    pricing: '按集稿酬、项目买断、约定分成；买断与分成是不同交易。',
+    economics: '人力密集、修改次数影响结算；可拍性与权利链决定能否成交。',
     risks: ['卡点设计失败导致付费转化崩', '同质化'],
   }),
   step(6, 'character-design', '人物设定', 'Character Design', '主角长什么样、什么性格、穿什么。AI 生产里这是“锚点”。', '把角色外观、性格、口头禅、服装固化为可复用设定卡与参考图集，是跨镜头一致性的依据。', {
@@ -61,6 +66,8 @@ export const productionEntities: Entity[] = [
   }),
   step(9, 'storyboard', '分镜', 'Storyboard', '把剧本拆成一个个镜头：景别、机位、动作、时长。', '把文字拆为可生成的镜头单元（shot list），每格标注画面描述、运镜与时长；是“文字 → 画面”的转译点。', {
     outputs: ['镜头表', '分镜草图'],
+    pricing: '按镜头、按集或按项目计价。',
+    economics: '沟通与修改是主要成本；镜头数不等于有效成片，返工常见。',
     risks: ['镜头拆得太细导致成本爆炸', '拆得太粗导致剪辑无解'],
   }),
   step(10, 'previz', '预演', 'Previs', '先用便宜的方式拍个草稿版，看看节奏对不对。', '用低分辨率、低帧率或静态图 + 配音做动态预演，在烧钱生成前验证节奏与叙事。'),

@@ -32,6 +32,17 @@ export const CERTAINTY_LABEL: Record<Certainty, string> = {
 /** Entity kinds are data, not schema: the domain supplies the list and its icons. */
 export type EntityType = string
 
+/** 商品证据等级（P0002）：S 公开来源 / R 报道或第三方索引 / M 机制 / H 演示假设 / U 未知 */
+export type EvidenceGrade = 'S' | 'R' | 'M' | 'H' | 'U'
+
+export const EVIDENCE_GRADE_LABEL: Record<EvidenceGrade, string> = {
+  S: 'S 公开来源观察',
+  R: 'R 报道或第三方索引',
+  M: 'M 通用机制',
+  H: 'H 演示假设',
+  U: 'U 未知/待核实',
+}
+
 export interface Profile {
   /** 是什么 */
   what?: string
@@ -65,6 +76,14 @@ export interface Profile {
   cases?: EntityId[]
   /** 经营链路解剖，见 BusinessChain */
   chain?: BusinessChain
+  /** 商品的市场证据（存在性、样本与来源），不代表效果或盈利已被验证 */
+  marketEvidence?: {
+    grade: EvidenceGrade
+    sampleIds?: string[]
+    sourceIds?: string[]
+    /** 这些证据不能推出什么 */
+    cannotConclude?: string
+  }
 }
 
 export type ChainStageId =
@@ -299,6 +318,58 @@ export interface Contrast {
   certainty: Certainty
 }
 
+export interface ProductFamily {
+  id: string
+  label: string
+  en: string
+  summary: string
+}
+
+/** P0002：商品图谱条目（P01–P64），一条商品可以映射到一个或多个实体 */
+export interface ProductCatalogEntry {
+  id: string
+  name: string
+  familyId: string
+  entityIds: EntityId[]
+  grade: EvidenceGrade
+  sampleIds?: string[]
+  sourceIds?: string[]
+  /** 实际交易标的（与实体档案互补，避免所有商品套同一模板） */
+  offering: string
+  note?: string
+}
+
+/** P0002：公开市场观察样本（OBS-01–OBS-24） */
+export interface MarketSample {
+  id: string
+  channel: string
+  grade: EvidenceGrade
+  observed: string
+  supports: string
+  unknown: string
+  sourceIds: string[]
+}
+
+/** P0002：公开来源登记（S01–S26） */
+export interface SourceEntry {
+  id: string
+  name: string
+  kind: string
+  url: string
+}
+
+/** P0002：演示性经济模型（H01–H07），全部为假设，不是市场报价 */
+export interface EconomicModel {
+  id: string
+  title: string
+  question: string
+  params: { label: string; value: number; unit: string }[]
+  formula: string
+  results: { label: string; value: number; unit: string }[]
+  constraints: string[]
+  entityId?: EntityId
+}
+
 export interface Domain {
   meta: DomainMeta
   entities: Entity[]
@@ -307,4 +378,9 @@ export interface Domain {
   paths: GuidedPath[]
   calculators: CalculatorDef[]
   contrasts: Contrast[]
+  productFamilies: ProductFamily[]
+  productCatalog: ProductCatalogEntry[]
+  marketSamples: MarketSample[]
+  sources: SourceEntry[]
+  economicModels: EconomicModel[]
 }

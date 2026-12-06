@@ -20,6 +20,12 @@ import { valueConceptEntities } from './data/value-concepts'
 import { productionActorEntities } from './data/production-actors'
 import { contrasts } from './data/contrasts'
 import { assetLoopEntities } from './data/assets-loops'
+import { productKnowledgeToolingEntities } from './data/products-knowledge-tooling'
+import { productComputeContentEntities } from './data/products-compute-content'
+import { productServiceEntities } from './data/products-service-distribution'
+import { productEconomicCases, productEconomicRelations, economicModels } from './data/product-economics'
+import { productFamilies, productCatalog, marketSamples, sources } from './data/product-evidence'
+import { productRelations, productProductRelations } from './data/product-relations'
 import { relations } from './data/relations'
 import { knowledgeRelations } from './data/relations-knowledge'
 import { views } from './data/views'
@@ -48,19 +54,40 @@ export const entities: Entity[] = [
   ...valueConceptEntities,
   ...productionActorEntities,
   ...assetLoopEntities,
+  ...productKnowledgeToolingEntities,
+  ...productComputeContentEntities,
+  ...productServiceEntities,
+  ...productEconomicCases,
 ]
 
-const allRelations: Relation[] = [...relations, ...knowledgeRelations]
+const seenRelations = new Set<string>()
+const allRelations: Relation[] = [
+  ...relations,
+  ...knowledgeRelations,
+  ...productRelations,
+  ...productProductRelations,
+  ...productEconomicRelations,
+].filter((rel) => {
+  const key = `${rel.from}|${rel.to}|${rel.kind}`
+  if (seenRelations.has(key)) return false
+  seenRelations.add(key)
+  return true
+})
 export { allRelations as relations, views, paths, calculators, meta, contrasts }
 
 export const shortDramaDomain: Domain = {
   meta,
   entities,
-  relations: [...relations, ...knowledgeRelations] as Relation[],
+  relations: allRelations,
   views,
   paths,
   calculators,
   contrasts,
+  productFamilies,
+  productCatalog,
+  marketSamples,
+  sources,
+  economicModels,
 }
 
 export default shortDramaDomain

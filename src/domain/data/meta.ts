@@ -67,6 +67,7 @@ export const meta: DomainMeta = {
     { id: 'risk', label: '风险与控制', en: 'Risk & Control', summary: '什么会让这门生意突然归零', color: '#fb7185' },
     { id: 'cross', label: '横切体系', en: 'Cross-cutting', summary: '贯穿全产业的规则与配套', color: '#94a3b8' },
     { id: 'value', label: '价值网络', en: 'Value Network', summary: '内容、资金、技术、信息、权利、风险怎么流动', color: '#38bdf8' },
+    { id: 'merchandise', label: '商品', en: 'Products', summary: '市场上可购买的具体交付物与权益', color: '#f472b6' },
     { id: 'market', label: '交易市场', en: 'Markets', summary: '谁在买卖什么、按什么计价', color: '#c084fc' },
   ],
   entityTypes: [
@@ -99,6 +100,12 @@ export const meta: DomainMeta = {
       label: '资产 / 素材',
       glyph: '▤',
       dossierFields: ['what', 'whoProduces', 'whoUses', 'pricing', 'risks'],
+    },
+    {
+      id: 'product',
+      label: '商品',
+      glyph: '◫',
+      dossierFields: ['what', 'why', 'whoProduces', 'whoUses', 'whoPays', 'pricing', 'economics', 'risks'],
     },
     {
       id: 'role',
@@ -188,6 +195,7 @@ export const meta: DomainMeta = {
         { id: 'serves', label: '服务', color: '#10b981', sentence: '{from} 为 {to} 提供服务' },
         { id: 'controls', label: '控制', color: '#f43f5e', sentence: '{from} 对 {to} 有控制权' },
         { id: 'trades_in', label: '交易于', color: '#c084fc', sentence: '{from} 在 {to} 中买卖' },
+        { id: 'priced_by', label: '计价方式', color: '#fbbf24', sentence: '{from} 采用 {to} 的计价方式', dashed: true },
         { id: 'complements', label: '互补', color: '#34d399', sentence: '{from} 与 {to} 互相配合', dashed: true },
         { id: 'substitutes', label: '替代', color: '#94a3b8', sentence: '{from} 在某些场景可替代 {to}', dashed: true },
       ],

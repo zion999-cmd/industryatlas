@@ -17,7 +17,7 @@ describe('知识数据完整性', () => {
   it('覆盖十一项认知维度所需的实体规模', () => {
     expect(shortDramaDomain.entities.length).toBeGreaterThan(360)
     expect(shortDramaDomain.relations.length).toBeGreaterThan(500)
-    expect(shortDramaDomain.views.length).toBe(12)
+    expect(shortDramaDomain.views.length).toBe(13)
     expect(shortDramaDomain.paths.length).toBe(7)
     expect(shortDramaDomain.calculators.length).toBe(5)
   })

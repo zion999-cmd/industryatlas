@@ -1,7 +1,7 @@
 import type { AtlasIndex } from './atlas'
 import { relationsOf } from './atlas'
 import type { AtlasState } from './state'
-import { CERTAINTY_LABEL, type Entity } from './types'
+import { CERTAINTY_LABEL, EVIDENCE_GRADE_LABEL, type Entity } from './types'
 
 export interface ScoredEntity {
   entity: Entity
@@ -138,6 +138,40 @@ function entityBlock(atlas: AtlasIndex, entity: Entity, relationLimit: number): 
     if (chain.gaps?.length) lines.push(`可能缺失：${chain.gaps.join('；')}`)
   }
 
+  // P0002：商品目录与证据（存在性、样本、来源、不能推出什么）
+  const catalogEntries = (atlas.domain.productCatalog ?? []).filter((entry) => entry.entityIds.includes(entity.id))
+  for (const entry of catalogEntries) {
+    const family = atlas.domain.productFamilies.find((f) => f.id === entry.familyId)
+    const samples = (entry.sampleIds ?? [])
+      .map((id) => atlas.domain.marketSamples.find((m) => m.id === id))
+      .filter((m): m is NonNullable<typeof m> => Boolean(m))
+    lines.push(
+      `商品目录：${entry.id}（${family?.label ?? entry.familyId}）｜交易标的：${clamp(entry.offering, 120)}｜证据等级：${EVIDENCE_GRADE_LABEL[entry.grade]}`,
+    )
+    if (samples.length > 0) {
+      lines.push(
+        `市场样本：${samples
+          .map((s) => `${s.id}（${s.channel}）观察到「${clamp(s.observed, 70)}」，支持「${clamp(s.supports, 60)}」，仍未知「${clamp(s.unknown, 60)}」`)
+          .join('；')}`,
+      )
+    } else {
+      lines.push('市场样本：无对应公开样本，这是机制性商品类型，不能当作在售 SKU 统计。')
+    }
+    if (entry.sourceIds?.length) lines.push(`公开来源编号：${entry.sourceIds.join('、')}`)
+    if (entry.grade === 'H') lines.push('证据说明：该商品只有演示假设，不得当作真实市场数据。')
+  }
+
+  const economicModelsForEntity = (atlas.domain.economicModels ?? []).filter(
+    (model) => model.entityId === entity.id,
+  )
+  for (const model of economicModelsForEntity) {
+    lines.push(
+      `演示经济模型 ${model.id}（${model.title}）：${model.formula}；结果 ${model.results
+        .map((r) => `${r.label} ${r.value}${r.unit}`)
+        .join('、')}；约束：${model.constraints.join('；')}`,
+    )
+  }
+
   const relations = relationsOf(atlas, entity.id).slice(0, relationLimit)
   if (relations.length > 0) {
     const relLines = relations.map((rel) => {
@@ -170,9 +204,9 @@ export function buildKnowledgeBrief(
   question: string,
   options: BriefOptions = {},
 ): KnowledgeBrief {
-  const budget = options.budget ?? 9000
+  const budget = options.budget ?? 8200
   const maxEntities = options.maxEntities ?? 8
-  const maxRelations = options.maxRelations ?? 8
+  const maxRelations = options.maxRelations ?? 7
 
   const seeds = [
     state.selectedId,

@@ -21,6 +21,8 @@ function replyFor(question, system = '') {
       certainty: system.includes('事实性质'),
       contrast: system.includes('概念辨析（易混概念的真实区别）'),
       market: system.includes('交易市场'),
+      productCatalog: system.includes('商品目录：P'),
+      productEvidence: system.includes('市场样本：OBS'),
     }
     return {
       reply: `PROBE ${JSON.stringify(probe)}`,

@@ -52,6 +52,8 @@ const cross = (
     whoProduces: extra.whoProduces,
     whoUses: extra.whoUses,
     whoPays: extra.whoPays,
+    pricing: extra.pricing,
+    economics: extra.economics,
     risks: extra.risks,
   },
 })
@@ -111,6 +113,9 @@ export const crossEntities: Entity[] = [
   }),
   cross('data-analytics', '数据分析', 'Data Analytics', '把播放、付费、投放数据变成下一步决策。', '对内容与投放数据做归集、归因与实验，形成可验证的假设；缺少它就只能凭感觉调参。', {
     whoUses: '制片、运营、投放。',
+    whoPays: '按订阅、报告或咨询付费的内容方与品牌；也可能作为内部职能。',
+    pricing: '订阅、报告、接口与咨询。',
+    economics: '数据授权与统计口径是主要成本；排名不等于收益。',
     risks: ['指标口径不一致', '归因偏差'],
   }),
 ]
