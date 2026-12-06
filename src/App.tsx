@@ -12,8 +12,10 @@ import { PanelResizer } from './ui/components/PanelResizer'
 import { EconomicsDrawer } from './ui/panels/EconomicsDrawer'
 import { ContrastsDrawer } from './ui/panels/ContrastsDrawer'
 import { XBrowser } from './ui/panels/XBrowser'
+import type { EconOutput } from './core/economic-models'
 import { useLocale } from './i18n/locale'
 import { useTr } from './i18n/ui'
+import { focusNode } from './ui/lib/navigate'
 import { PathBar } from './ui/panels/PathBar'
 import { clampPanelWidth, readPanelWidth, writePanelWidth } from './ui/lib/panelWidth'
 import './styles/app.css'
@@ -25,6 +27,8 @@ export default function App() {
   const atlas = useMemo(() => buildAtlasIndex(domain), [domain])
   const [state, dispatch] = useReducer(atlasReducer, initialState(shortDramaDomain.views[0].id))
   const [economicsOpen, setEconomicsOpen] = useState(false)
+  const [economicsModelId, setEconomicsModelId] = useState<string | null>(null)
+  const [economicContext, setEconomicContext] = useState<{ modelId: string; values: Record<string, number>; output: EconOutput } | null>(null)
   const [contrastsOpen, setContrastsOpen] = useState(false)
   const [xBrowserOpen, setXBrowserOpen] = useState(false)
   const [panelWidth, setPanelWidth] = useState(() => readPanelWidth())
@@ -77,7 +81,10 @@ export default function App() {
         atlas={atlas}
         state={state}
         dispatch={dispatch}
-        onOpenEconomics={() => setEconomicsOpen(true)}
+        onOpenEconomics={() => {
+          setEconomicsModelId(null)
+          setEconomicsOpen(true)
+        }}
         onOpenContrasts={() => setContrastsOpen(true)}
         zoomTier={state.zoomTier}
       />
@@ -91,7 +98,10 @@ export default function App() {
           atlas={atlas}
           state={state}
           dispatch={dispatch}
-          onOpenEconomics={() => setEconomicsOpen(true)}
+          onOpenEconomics={() => {
+            setEconomicsModelId(null)
+            setEconomicsOpen(true)
+          }}
           onOpenContrasts={() => setContrastsOpen(true)}
           onOpenXBrowser={() => setXBrowserOpen(true)}
         />
@@ -124,12 +134,43 @@ export default function App() {
           onCommit={commitPanelWidth}
         />
 
-        <RightPanel atlas={atlas} state={state} dispatch={dispatch} />
+        <RightPanel
+          atlas={atlas}
+          state={state}
+          dispatch={dispatch}
+          economicContext={economicContext}
+          onOpenEconomicModel={(id) => {
+            setEconomicsModelId(id)
+            setEconomicsOpen(true)
+          }}
+        />
       </div>
 
       <PathBar atlas={atlas} state={state} dispatch={dispatch} />
 
-      {economicsOpen ? <EconomicsDrawer atlas={atlas} onClose={() => setEconomicsOpen(false)} /> : null}
+      {economicsOpen ? (
+        <EconomicsDrawer
+          atlas={atlas}
+          initialModelId={economicsModelId}
+          onClose={() => {
+            setEconomicsOpen(false)
+            setEconomicsModelId(null)
+            setEconomicContext(null)
+          }}
+          onContextChange={setEconomicContext}
+          onAskCopilot={(context) => {
+            setEconomicContext(context)
+            dispatch({ type: 'setTab', tab: 'copilot' })
+            setEconomicsOpen(false)
+            setEconomicsModelId(null)
+          }}
+          onOpenEntity={(id) => {
+            focusNode(atlas, state, dispatch, id)
+            setEconomicsOpen(false)
+            setEconomicsModelId(null)
+          }}
+        />
+      ) : null}
       {contrastsOpen ? (
         <ContrastsDrawer atlas={atlas} state={state} dispatch={dispatch} onClose={() => setContrastsOpen(false)} />
       ) : null}

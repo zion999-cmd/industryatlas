@@ -194,7 +194,7 @@ export function opsToActions(
           continue
         }
         if (!inView(op.nodeId)) {
-          const target = pickViewForNode(atlas, op.nodeId, state.viewId)
+          const target = pickViewForNode(atlas, op.nodeId, current.viewId)
           if (target) switchTo(target, tr('「{name}」不在当前视角', { name: entity.name }))
         }
         push({ type: 'select', nodeId: op.nodeId, label: entity.name, keepTab: true })
@@ -222,7 +222,7 @@ export function opsToActions(
       }
       case 'expand_neighbors': {
         if (!inView(op.nodeId)) {
-          const target = pickViewForNode(atlas, op.nodeId, state.viewId)
+          const target = pickViewForNode(atlas, op.nodeId, current.viewId)
           if (target) switchTo(target, tr('展开「{name}」需要它所在的视角', { name: entityName(atlas, op.nodeId) }))
         }
         push({ type: 'select', nodeId: op.nodeId, label: entityName(atlas, op.nodeId), keepTab: true })
@@ -319,11 +319,15 @@ export function buildSystemPrompt(
   state: AtlasState,
   question = '',
   locale: Locale = 'zh-CN',
+  economicContext = '',
 ): string {
   const { meta } = atlas.domain
   const levels = meta.levels.map((l) => `${l.id}=${l.label}`).join('；')
   const views = atlas.domain.views.map((v) => `${v.id}=${v.name}`).join('；')
   const paths = atlas.domain.paths.map((p) => `${p.id}=${p.title}`).join('；')
+  const economicModels = atlas.domain.economicModelDefs
+    .map((model) => `${model.id}=${model.name}${model.interactive ? '*' : ''}`)
+    .join(locale === 'en' ? '; ' : '；')
 
   // 目录按层级压缩成一行，只为让操作能引用到合法 id
   const byLevel = new Map<string, string[]>()
@@ -356,6 +360,7 @@ Stay an independent observer: do not sell courses, tools, or investment advice.
 [Levels] ${levels}
 [Views] ${views}
 [Guided paths] ${paths}
+[Economic models] ${economicModels} (* = interactive)
 
 [Current context]
 View: ${state.viewId}
@@ -392,7 +397,8 @@ ${brief?.text || '(No relevant dossier was retrieved. Answer only in general ter
 Use "ops":[] when the map does not need to change.
 
 [Catalog] id=name (compressed by level)
-${catalog}`
+${catalog}
+${economicContext.trim() ? `\n[Current economic model context]\n${economicContext.trim()}` : ''}`
   }
 
   return `你是 Industry Atlas（产业认知地图）里的 AI Copilot，服务对象是完全不懂短剧与 AI 内容产业的新人。
@@ -404,6 +410,7 @@ ${catalog}`
 【层级】${levels}
 【视角】${views}
 【认知路径】${paths}
+【经济模型】${economicModels}（*=可调参数）
 
 【当前上下文】
 视角：${state.viewId}
@@ -439,7 +446,9 @@ ${brief?.text || '（本次没有检索到相关档案，请只做通用解释�
 没有需要联动地图时可以 "ops":[]。
 
 【知识目录】id=名称（按层级压缩）
-${catalog}`
+${catalog}
+${economicContext.trim() ? `\n【当前经济模型上下文】\n${economicContext.trim()}` : ''}`
+
 }
 
 export function buildUserPrompt(question: string, state: AtlasState, locale: Locale = 'zh-CN'): string {

@@ -361,6 +361,33 @@ export interface SourceEntry {
 }
 
 /** P0002：演示性经济模型（H01–H07），全部为假设，不是市场报价 */
+export interface EconomicModelDef {
+  id: string
+  name: string
+  en: string
+  question: string
+  theory: string
+  levels: LevelId[]
+  formula: string
+  demo: string
+  boundaries: string
+  visualization: string
+  related: string[]
+  entities: EntityId[]
+  sources: string[]
+  theoryEvidence: 'T' | 'M'
+  demoEvidence: 'H'
+  interactive: boolean
+}
+
+export interface EconomicPath {
+  id: string
+  name: string
+  en: string
+  question: string
+  modelIds: string[]
+}
+
 export interface EconomicModel {
   id: string
   title: string
@@ -385,4 +412,7 @@ export interface Domain {
   marketSamples: MarketSample[]
   sources: SourceEntry[]
   economicModels: EconomicModel[]
+  economicModelDefs: EconomicModelDef[]
+  economicPaths: EconomicPath[]
+  economicSources: SourceEntry[]
 }

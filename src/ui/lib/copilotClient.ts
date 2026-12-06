@@ -105,9 +105,10 @@ export async function askModel(
   history: { role: 'user' | 'assistant'; content: string }[],
   config: CopilotConfig,
   locale: Locale = 'zh-CN',
+  economicContext = '',
 ): Promise<AskResult> {
   const messages = [
-    { role: 'system' as const, content: buildSystemPrompt(atlas, state, question, locale) },
+    { role: 'system' as const, content: buildSystemPrompt(atlas, state, question, locale, economicContext) },
     ...history.slice(-6),
     { role: 'user' as const, content: buildUserPrompt(question, state, locale) },
   ]

@@ -15,6 +15,7 @@ import type {
 } from '../core/types'
 import type { Locale } from './locale'
 import EN from './generated/domain-en.json'
+import EM_EN from './generated/economic-models-en.json'
 
 interface EnEntity {
   id: string
@@ -66,6 +67,21 @@ interface EnBundle {
     constraints: string[]
   }[]
 }
+
+interface EnEconomicModel {
+  id: string
+  name: string
+  question: string
+  theory: string
+  formula: string
+  demo: string
+  boundaries: string
+  visualization: string
+}
+
+const economicEn = new Map(
+  (EM_EN as { models: EnEconomicModel[] }).models.map((model) => [model.id, model]),
+)
 
 const bundle = EN as unknown as EnBundle
 const entityEn = new Map(bundle.entities.map((e) => [e.id, e]))
@@ -369,6 +385,22 @@ export function localizeDomain(domain: Domain, locale: Locale): Domain {
     sources: domain.sources.map(localizeSource),
     calculators: domain.calculators.map(localizeCalculator),
     economicModels: domain.economicModels.map(localizeModel),
+    economicModelDefs: domain.economicModelDefs.map((model) => {
+      const en = economicEn.get(model.id)
+      return en
+        ? {
+            ...model,
+            name: en.name || model.name,
+            question: en.question || model.question,
+            theory: en.theory || model.theory,
+            formula: en.formula || model.formula,
+            demo: en.demo || model.demo,
+            boundaries: en.boundaries || model.boundaries,
+            visualization: en.visualization || model.visualization,
+          }
+        : model
+    }),
+    economicPaths: domain.economicPaths.map((path) => ({ ...path, name: path.en || path.name })),
   }
 }
 

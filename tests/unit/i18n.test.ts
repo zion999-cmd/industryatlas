@@ -205,7 +205,8 @@ describe('英文界面无未翻译中文残留', () => {
       const literals: string[] = []
       for (const m of text.matchAll(/'((?:[^'\\]|\\.)*)'/g)) literals.push(m[1])
       for (const m of text.matchAll(/"((?:[^"\\]|\\.)*)"/g)) literals.push(m[1])
-      for (const m of text.matchAll(/>([^<>{}]*[\u4e00-\u9fa5][^<>{}]*)</g)) literals.push(m[1].trim())
+      // 只取同一行的 JSX 文本，避免把泛型/比较运算符之间的代码误当成文案
+      for (const m of text.matchAll(/>([^<>{}\n]*[\u4e00-\u9fa5][^<>{}\n]*)</g)) literals.push(m[1].trim())
       for (const value of literals) {
         if (cjk.test(value) && !(value in uiEn)) leftovers.push(`${file}: ${value.slice(0, 60)}`)
       }

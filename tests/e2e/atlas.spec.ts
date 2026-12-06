@@ -84,6 +84,7 @@ test.describe('Industry Atlas 认知地图', () => {
     await page.goto('/')
     await page.getByTestId('open-economics').click()
     await expect(page.getByTestId('economics-drawer')).toBeVisible()
+    await page.getByTestId('econ-tab-calculators').click()
 
     const shotCost = page.getByTestId('out-shot-cost-effectiveShotCost')
     await expect(shotCost).toBeVisible()

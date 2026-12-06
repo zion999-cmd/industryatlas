@@ -24,6 +24,7 @@ import { productKnowledgeToolingEntities } from './data/products-knowledge-tooli
 import { productComputeContentEntities } from './data/products-compute-content'
 import { productServiceEntities } from './data/products-service-distribution'
 import { productEconomicCases, productEconomicRelations, economicModels } from './data/product-economics'
+import { economicModelDefs, economicPaths, economicSources } from './data/economic-models'
 import { productFamilies, productCatalog, marketSamples, sources } from './data/product-evidence'
 import { productRelations, productProductRelations } from './data/product-relations'
 import { relations } from './data/relations'
@@ -88,6 +89,9 @@ export const shortDramaDomain: Domain = {
   marketSamples,
   sources,
   economicModels,
+  economicModelDefs,
+  economicPaths,
+  economicSources,
 }
 
 export default shortDramaDomain

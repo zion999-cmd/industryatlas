@@ -13,7 +13,7 @@
  */
 
 import { readPiProfileCached } from './pi-config.mjs'
-import { checkProxyAccess } from './security.mjs'
+import { checkProxyAccess, shouldBlockRemoteBind } from './security.mjs'
 
 const MAX_BODY_BYTES = 512 * 1024
 const UPSTREAM_TIMEOUT_MS = Number(process.env.ATLAS_TIMEOUT_MS ?? 60000)
@@ -236,6 +236,15 @@ export async function handleCopilotRequest(req, res, options = {}) {
   }
 
   const piProfile = await readPiProfileCached()
+
+  // 运行期再次检查：Pi 配置可能在启动后变化，不能让远程绑定借机使用服务端凭证
+  if (shouldBlockRemoteBind(host, process.env, piProfile)) {
+    sendJson(res, 503, {
+      error: 'server_credentials_on_remote_bind',
+      message: '非本机绑定下禁止使用服务端凭证；请改绑 127.0.0.1 或移除服务端配置。',
+    })
+    return true
+  }
 
   if (req.method === 'GET' && url.startsWith('/api/copilot/status')) {
     const resolved = resolveRequestConfig({}, process.env, piProfile)

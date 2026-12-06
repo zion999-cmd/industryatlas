@@ -9,9 +9,11 @@ interface Props {
   atlas: AtlasIndex
   state: AtlasState
   dispatch: (action: AtlasAction) => void
+  onOpenEconomicModel?: (id: string) => void
+  economicContext?: { modelId: string; values: Record<string, number>; output: unknown } | null
 }
 
-export function RightPanel({ atlas, state, dispatch }: Props) {
+export function RightPanel({ atlas, state, dispatch, onOpenEconomicModel, economicContext }: Props) {
   const t = useTr()
   const selectedName = state.selectedId ? entityName(atlas, state.selectedId) : null
 
@@ -39,10 +41,10 @@ export function RightPanel({ atlas, state, dispatch }: Props) {
       */}
       <div className={`right-body ${state.tab === 'copilot' ? 'is-copilot' : ''}`}>
         <div className="right-pane" hidden={state.tab !== 'dossier'}>
-          <Dossier atlas={atlas} state={state} dispatch={dispatch} />
+          <Dossier atlas={atlas} state={state} dispatch={dispatch} onOpenEconomicModel={onOpenEconomicModel} />
         </div>
         <div className="right-pane right-pane-copilot" hidden={state.tab !== 'copilot'}>
-          <Copilot atlas={atlas} state={state} dispatch={dispatch} />
+          <Copilot atlas={atlas} state={state} dispatch={dispatch} economicContext={economicContext} />
         </div>
       </div>
     </aside>

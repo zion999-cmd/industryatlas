@@ -21,6 +21,17 @@ export function isLoopbackBindHost(host) {
 }
 
 /**
+ * 把 Node/Vite 的 host 配置归一化为实际绑定地址。
+ * Vite 的 `host: true` 等价于监听所有接口（0.0.0.0），不能当成本机绑定。
+ * @param {string | boolean | undefined} host
+ */
+export function normalizeBindHost(host) {
+  if (host === true) return '0.0.0.0'
+  if (host === false || host === undefined || host === '') return '127.0.0.1'
+  return String(host)
+}
+
+/**
  * @param {number} port
  * @param {string} bindHost
  * @param {Record<string, string | undefined>} [env]
@@ -100,15 +111,25 @@ export function checkProxyAccess(headers, options) {
 }
 
 /**
+ * 非本机绑定 + 服务端凭证 = 必须拒绝。
+ * @param {string} bindHost
+ * @param {Record<string, string | undefined>} env
+ * @param {{ apiKey?: string } | null} piProfile
+ */
+export function shouldBlockRemoteBind(bindHost, env = process.env, piProfile = null) {
+  if (isLoopbackBindHost(bindHost)) return false
+  return Boolean(env.ATLAS_API_KEY || env.OPENAI_API_KEY || piProfile?.apiKey)
+}
+
+/**
  * 非本机绑定时，不允许携带任何服务端凭证（环境变量或本机 Pi 配置）。
  * @param {string} bindHost
  * @param {Record<string, string | undefined>} env
  * @param {{ apiKey?: string } | null} piProfile
  */
 export function assertSafeBind(bindHost, env = process.env, piProfile = null) {
-  if (isLoopbackBindHost(bindHost)) return
-  const hasServerKey = Boolean(env.ATLAS_API_KEY || env.OPENAI_API_KEY || piProfile?.apiKey)
-  if (hasServerKey) {
+  if (!shouldBlockRemoteBind(bindHost, env, piProfile)) return
+  {
     throw new Error(
       `拒绝在非本机地址 ${bindHost} 上暴露服务端模型凭证：请绑定 127.0.0.1，或移除 ATLAS_API_KEY / Pi 配置后仅使用用户自带凭证。`,
     )

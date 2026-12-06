@@ -30,7 +30,9 @@ try {
   console.log(`  概念辨析：${domain.contrasts.length}`)
   console.log(`  商品目录：${domain.productCatalog.length}`)
   console.log(`  来源：${domain.sources.length}`)
-  console.log(`  经济模型：${domain.economicModels.length}`)
+  console.log(`  经济模型：${domain.economicModels.length} 个演示案例 / ${domain.economicModelDefs.length} 个 EM 档案`)
+  console.log(`  经济来源：${domain.economicSources.length}`)
+  console.log(`  经济路径：${domain.economicPaths.length}`)
   console.log(`  error：${errors.length}  warning：${warnings.length}`)
 
   for (const issue of [...errors, ...warnings].slice(0, 50)) {

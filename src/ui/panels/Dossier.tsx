@@ -42,6 +42,7 @@ interface Props {
   atlas: AtlasIndex
   state: AtlasState
   dispatch: (action: AtlasAction) => void
+  onOpenEconomicModel?: (id: string) => void
 }
 
 function fieldValue(key: keyof Profile, value: unknown): string | null {
@@ -56,11 +57,13 @@ function EntityDossier({
   entity,
   state,
   dispatch,
+  onOpenEconomicModel,
 }: {
   atlas: AtlasIndex
   entity: Entity
   state: AtlasState
   dispatch: (a: AtlasAction) => void
+  onOpenEconomicModel?: (id: string) => void
 }) {
   const t = useTr()
   const [locale] = useLocale()
@@ -82,6 +85,7 @@ function EntityDossier({
     entry.entityIds.includes(entity.id),
   )
   // profile.cases 是结构化的案例引用：用实体名展示，点击按稳定 ID 跳转
+  const relatedModels = atlas.domain.economicModelDefs.filter((model) => model.entities.includes(entity.id))
   const caseEntities = [...new Set(entity.profile?.cases ?? [])]
     .map((id) => atlas.entityById.get(id))
     .filter((item): item is NonNullable<typeof item> => Boolean(item))
@@ -252,6 +256,25 @@ function EntityDossier({
           </>
         ) : null}
 
+        {relatedModels.length > 0 ? (
+          <>
+            <h4 className="sub-title">{t('相关经济模型')}</h4>
+            <div className="case-links">
+              {relatedModels.map((model) => (
+                <button
+                  key={model.id}
+                  className="case-link"
+                  data-testid={`entity-econ-${model.id}`}
+                  onClick={() => onOpenEconomicModel?.(model.id)}
+                >
+                  <span className="econ-id">{model.id}</span>
+                  <span className="case-link-name">{model.name}</span>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : null}
+
         {caseEntities.length > 0 ? (
           <>
             <h4 className="sub-title">{t('关联案例')}</h4>
@@ -390,7 +413,7 @@ function CompareView({ atlas, ids, dispatch }: { atlas: AtlasIndex; ids: string[
   )
 }
 
-export function Dossier({ atlas, state, dispatch }: Props) {
+export function Dossier({ atlas, state, dispatch, onOpenEconomicModel }: Props) {
   const t = useTr()
   const entity = state.selectedId ? atlas.entityById.get(state.selectedId) : undefined
 
@@ -414,5 +437,5 @@ export function Dossier({ atlas, state, dispatch }: Props) {
     )
   }
 
-  return <EntityDossier atlas={atlas} entity={entity} state={state} dispatch={dispatch} />
+  return <EntityDossier atlas={atlas} entity={entity} state={state} dispatch={dispatch} onOpenEconomicModel={onOpenEconomicModel} />
 }

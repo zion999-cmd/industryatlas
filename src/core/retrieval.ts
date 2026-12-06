@@ -327,6 +327,44 @@ function entityBlock(atlas: AtlasIndex, entity: Entity, relationLimit: number, l
   return lines.join('\n')
 }
 
+export interface EconomicModelHit {
+  model: import('./types').EconomicModelDef
+  score: number
+}
+
+/** 经济模型检索：名称/编号/问题/公式与相关实体名，轻量匹配。 */
+export function retrieveEconomicModels(
+  atlas: AtlasIndex,
+  question: string,
+  limit = 3,
+  locale: Locale = 'zh-CN',
+): EconomicModelHit[] {
+  const text = question.toLowerCase()
+  const latin = (text.match(/[a-z0-9][a-z0-9-]*/g) ?? []).filter((token) => token.length > 2 || SHORT_TERMS.has(token))
+  const han = question.replace(/[^\u4e00-\u9fa5]/g, '')
+  const scored: EconomicModelHit[] = []
+  for (const model of atlas.domain.economicModelDefs) {
+    let score = 0
+    const haystack = `${model.id} ${model.name} ${model.en} ${model.question} ${model.formula}`.toLowerCase()
+    if (new RegExp(`(^|[^a-z0-9])${model.id.toLowerCase()}([^a-z0-9]|$)`).test(text)) score += 20
+    if (text.includes(model.name.toLowerCase())) score += 10
+    if (model.en && text.includes(model.en.toLowerCase())) score += 10
+    for (const token of latin) if (hasWord(haystack, token)) score += 2
+    for (let i = 0; i < han.length - 1; i += 1) {
+      const gram = han.slice(i, i + 2)
+      if (gram.length === 2 && haystack.includes(gram)) score += 1
+    }
+    for (const entityId of model.entities) {
+      const entity = atlas.entityById.get(entityId)
+      if (entity && question.includes(entity.name)) score += 3
+    }
+    if (score >= 3) scored.push({ model, score })
+  }
+  scored.sort((a, b) => b.score - a.score)
+  void locale
+  return scored.slice(0, limit)
+}
+
 export interface KnowledgeBrief {
   text: string
   entityIds: string[]
@@ -347,7 +385,7 @@ export function buildKnowledgeBrief(
 ): KnowledgeBrief {
   const tr = (zh: string, params?: Record<string, string | number>) => translate(locale, zh, params)
   const sep = locale === 'en' ? ': ' : '：'
-  const budget = options.budget ?? 7600
+  const budget = options.budget ?? 6500
   const maxEntities = options.maxEntities ?? 8
   const maxRelations = options.maxRelations ?? 7
 
@@ -368,14 +406,6 @@ export function buildKnowledgeBrief(
 
   primary.forEach((hit) => add(hit.entity, hit.hits))
 
-  // 一跳邻居：补充上下游上下文（数量受预算约束）
-  for (const hit of primary.slice(0, 4)) {
-    for (const neighborId of atlas.neighbors.get(hit.entity.id) ?? []) {
-      if (chosen.length >= maxEntities + 4) break
-      add(atlas.entityById.get(neighborId), [tr('{name} 的关联节点', { name: hit.entity.name })])
-    }
-  }
-
   // 档案里的关联案例：最多补 2 个，受同一预算约束
   const caseIds = new Set<string>()
   for (const entity of [...primary.map((hit) => hit.entity), ...chosen]) {
@@ -387,6 +417,14 @@ export function buildKnowledgeBrief(
       add(caseEntity, [tr('{name} 的关联案例', { name: entity.name })])
     }
     if (caseIds.size >= 2) break
+  }
+
+  // 一跳邻居：补充上下游上下文（数量受预算约束）
+  for (const hit of primary.slice(0, 4)) {
+    for (const neighborId of atlas.neighbors.get(hit.entity.id) ?? []) {
+      if (chosen.length >= maxEntities + 4) break
+      add(atlas.entityById.get(neighborId), [tr('{name} 的关联节点', { name: hit.entity.name })])
+    }
   }
 
   const parts: string[] = []
@@ -422,6 +460,20 @@ export function buildKnowledgeBrief(
   }
   if (contrastLines.length > 0) {
     parts.push(`### ${tr('概念辨析（易混概念的真实区别）')}\n${contrastLines.join('\n')}`)
+  }
+
+  // 经济模型：让 Copilot 能解释参数口径、假设与边界，而不是只报公式
+  const modelHits = retrieveEconomicModels(atlas, question, 2, locale)
+  if (modelHits.length > 0) {
+    const lines = modelHits.map(({ model }) => {
+      const entityNames = model.entities
+        .map((id) => atlas.entityById.get(id)?.name)
+        .filter(Boolean)
+        .slice(0, 4)
+        .join(locale === 'en' ? ', ' : '、')
+      return `- ${model.id} ${model.name}${sep}${clamp(model.question, 80)}${locale === 'en' ? ' | ' : '｜'}${tr('公式')}${sep}${clamp(model.formula, 120)}${locale === 'en' ? ' | ' : '｜'}${tr('演示（H）')}${sep}${clamp(model.demo, 80)}${locale === 'en' ? ' | ' : '｜'}${tr('边界')}${sep}${clamp(model.boundaries, 80)}${entityNames ? `${locale === 'en' ? ' | ' : '｜'}${tr('相关节点')}${sep}${entityNames}` : ''}`
+    })
+    parts.push(`### ${tr('相关经济模型（公式与边界）')}\n${lines.join('\n')}`)
   }
 
   return {

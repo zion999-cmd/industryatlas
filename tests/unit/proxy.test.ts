@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { createServer, type Server } from 'node:http'
 import { handleCopilotRequest, resolveRequestConfig } from '../../server/copilot.mjs'
-import { assertSafeBind, checkProxyAccess, trustedHostsFor } from '../../server/security.mjs'
+import { assertSafeBind, checkProxyAccess, normalizeBindHost, shouldBlockRemoteBind, trustedHostsFor } from '../../server/security.mjs'
 import { readPiProfile } from '../../server/pi-config.mjs'
 import { mkdtemp, mkdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -216,6 +216,14 @@ describe('Host / Origin 信任边界', () => {
     expect(() => assertSafeBind('192.168.1.5', {}, null)).not.toThrow()
   })
 
+  it('Vite host=true 视为所有接口，不是本机绑定', () => {
+    expect(normalizeBindHost(true)).toBe('0.0.0.0')
+    expect(normalizeBindHost(false)).toBe('127.0.0.1')
+    expect(normalizeBindHost(undefined)).toBe('127.0.0.1')
+    expect(shouldBlockRemoteBind('0.0.0.0', { ATLAS_API_KEY: 'sk-x' })).toBe(true)
+    expect(shouldBlockRemoteBind('0.0.0.0', {})).toBe(false)
+  })
+
   it('可信 Host 集合包含本机别名', () => {
     const hosts = trustedHostsFor(5173, '127.0.0.1', {})
     expect([...hosts]).toEqual(expect.arrayContaining(['127.0.0.1:5173', 'localhost:5173', '[::1]:5173']))
@@ -386,6 +394,36 @@ describe('代理端到端安全行为', () => {
     expect(data.model).toBe('server-model')
     expect(data.baseUrlHost).toBe('127.0.0.1')
     expect(data.source).toBe('env')
+  })
+})
+
+describe('运行期远程绑定防护', () => {
+  it('绑定 0.0.0.0 且服务端凭证存在时，请求被 503 拒绝', async () => {
+    setEnv({ ATLAS_API_KEY: 'sk-server', ATLAS_BASE_URL: 'https://api.example.com/v1', ATLAS_MODEL: 'm' })
+    let runtimePort = 0
+    const runtime = createServer(async (req, res) => {
+      // 明确模拟“对外绑定”，即使测试进程实际只监听 127.0.0.1
+      const handled = await handleCopilotRequest(req, res, { port: runtimePort, host: '0.0.0.0' })
+      if (!handled) {
+        res.writeHead(404)
+        res.end()
+      }
+    })
+    await new Promise<void>((resolve) => runtime.listen(0, '127.0.0.1', resolve))
+    const addr = runtime.address()
+    if (addr && typeof addr === 'object') runtimePort = addr.port
+    try {
+      const res = await fetch(`http://127.0.0.1:${runtimePort}/api/copilot`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: `http://127.0.0.1:${runtimePort}` },
+        body: JSON.stringify({ messages }),
+      })
+      expect(res.status).toBe(503)
+      const data = (await res.json()) as { error: string }
+      expect(data.error).toBe('server_credentials_on_remote_bind')
+    } finally {
+      await new Promise<void>((resolve) => runtime.close(() => resolve()))
+    }
   })
 })
 

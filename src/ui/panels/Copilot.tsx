@@ -12,6 +12,7 @@ interface Props {
   atlas: AtlasIndex
   state: AtlasState
   dispatch: (action: AtlasAction) => void
+  economicContext?: { modelId: string; values: Record<string, number>; output: unknown } | null
 }
 
 interface ChatMessage {
@@ -68,7 +69,7 @@ function MessageBody({ content }: { content: string }) {
   )
 }
 
-export function Copilot({ atlas, state, dispatch }: Props) {
+export function Copilot({ atlas, state, dispatch, economicContext }: Props) {
   const t = useTr()
   const [locale] = useLocale()
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -150,7 +151,12 @@ export function Copilot({ atlas, state, dispatch }: Props) {
 
     try {
       if (modelReady) {
-        const result = await askModel(atlas, state, question, history, config, locale)
+        const economicText = economicContext
+        ? `${economicContext.modelId}\n${Object.entries(economicContext.values)
+            .map(([key, value]) => `${key}=${value}`)
+            .join(', ')}\n${JSON.stringify((economicContext.output as { results?: unknown })?.results ?? {})}`
+        : ''
+      const result = await askModel(atlas, state, question, history, config, locale, economicText)
         if (!result.ok || result.content === undefined) {
           const local = localCopilot(atlas, state, question, locale)
           const { applied, rejected } = runOps(local.ops)

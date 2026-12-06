@@ -231,6 +231,35 @@ export function validateDomain(domain: Domain, atlas: AtlasIndex): ValidationIss
     }
   }
 
+  // 经济模型档案：EM01–EM50 完整、引用有效、双语字段非空
+  const emIds = new Set(domain.economicModelDefs.map((model) => model.id))
+  for (let i = 1; i <= 50; i += 1) {
+    const id = `EM${String(i).padStart(2, '0')}`
+    if (!emIds.has(id)) err('economic.missing', `缺少经济模型 ${id}`)
+  }
+  const emSources = new Set((domain.economicSources ?? []).map((source) => source.id))
+  for (const model of domain.economicModelDefs) {
+    for (const field of ['name', 'en', 'question', 'formula', 'demo', 'boundaries', 'visualization'] as const) {
+      if (!model[field]?.trim()) err('economic.empty-field', `${model.id} 缺少 ${field}`)
+    }
+    for (const id of model.entities) {
+      if (!atlas.entityById.has(id)) err('economic.unknown-entity', `${model.id} 引用了不存在的实体：${id}`)
+    }
+    for (const id of model.related) {
+      if (!emIds.has(id)) err('economic.unknown-model', `${model.id} 关联了不存在的模型：${id}`)
+    }
+    for (const id of model.sources) {
+      if (!emSources.has(id)) err('economic.unknown-source', `${model.id} 引用了不存在的经济来源：${id}`)
+    }
+  }
+  const interactive = domain.economicModelDefs.filter((model) => model.interactive)
+  if (interactive.length !== 20) err('economic.interactive-count', `首期交互模型应为 20 个，实际 ${interactive.length}`)
+  for (const path of domain.economicPaths) {
+    for (const id of path.modelIds) {
+      if (!emIds.has(id)) err('economic.path-model', `经济路径 ${path.id} 引用了不存在的模型：${id}`)
+    }
+  }
+
   // 覆盖度：每个层级至少 3 个节点；每个关系统型至少被使用一次
   for (const level of domain.meta.levels.filter((l) => l.id !== 'X')) {
     const count = domain.entities.filter((e) => e.levelId === level.id).length

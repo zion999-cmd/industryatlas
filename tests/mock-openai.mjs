@@ -25,6 +25,7 @@ function replyFor(question, system = '') {
       productEvidence: system.includes('市场样本：OBS'),
       enPrompt: system.includes('You are the AI Copilot'),
       enBrief: system.includes('Plain:'),
+      econContext: /EM\d{2}/.test(system) && /经济模型上下文|economic model context/i.test(system),
     }
     return {
       reply: `PROBE ${JSON.stringify(probe)}`,

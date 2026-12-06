@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { handleCopilotRequest } from './server/copilot.mjs'
 import { readPiProfileCached } from './server/pi-config.mjs'
-import { assertSafeBind } from './server/security.mjs'
+import { assertSafeBind, normalizeBindHost } from './server/security.mjs'
 
 /**
  * 开发服务器内置最小 Copilot 代理，避免为本地开发再起一个进程。
@@ -17,7 +17,7 @@ export default defineConfig(async () => {
       config: { server: { host?: string | boolean; port?: number } }
       middlewares: { use: (fn: unknown) => void }
     }) {
-      const bindHost = typeof server.config.server.host === 'string' ? server.config.server.host : '127.0.0.1'
+      const bindHost = normalizeBindHost(server.config.server.host)
       const bindPort = server.config.server.port ?? 5173
       assertSafeBind(bindHost, process.env, piProfile)
       server.middlewares.use(async (req: any, res: any, next: () => void) => {

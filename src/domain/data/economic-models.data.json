@@ -1,0 +1,1708 @@
+{
+ "models": [
+  {
+   "id": "EM01",
+   "name": "成本结构与单位成本",
+   "en": "Cost Structure",
+   "question": "为何销量增加后平均成本下降？",
+   "theory": "S01。",
+   "levels": [
+    "X",
+    "L0",
+    "L1",
+    "L2",
+    "L3",
+    "L4"
+   ],
+   "levelText": "X/L0–L4。",
+   "formula": "Q=产量(件/期), F=固定成本(元/期), v=单位变动成本(元/件)。TC=F+vQ；AC=TC/Q。",
+   "demo": "F=10000,v=20,Q=500：TC=20000,AC=40；Q=1000：AC=30。",
+   "boundaries": "Q=0 时 AC 无定义；超产能区间新增固定投入，不能无限外推。",
+   "visualization": "总成本与平均成本曲线。",
+   "related": [
+    "EM02",
+    "EM03",
+    "EM18"
+   ],
+   "entities": [
+    "gpu-cluster",
+    "video-production",
+    "platform"
+   ],
+   "sources": [
+    "S01"
+   ],
+   "theoryEvidence": "T",
+   "demoEvidence": "H",
+   "interactive": true
+  },
+  {
+   "id": "EM02",
+   "name": "单位贡献与经营结果",
+   "en": "Unit Contribution",
+   "question": "多卖一份是增加收益还是亏损？",
+   "theory": "S01。",
+   "levels": [
+    "X",
+    "L2",
+    "L3",
+    "L4"
+   ],
+   "levelText": "X/L2–L4。",
+   "formula": "p=净收入单价，v=每单全部声明变动成本，Q=销量，F=固定经营成本。m=p−v；C=Qm；P=C−F。",
+   "demo": "p=99,v=70,Q=500,F=10000：m=29,C=14500,P=4500。",
+   "boundaries": "v 含获客时不能另扣同笔 CAC；P 不是净利润；销量不必等于产量。",
+   "visualization": "收入成本条形图与利润曲线。",
+   "related": [
+    "EM03",
+    "EM04",
+    "EM10",
+    "EM36"
+   ],
+   "entities": [
+    "prompt-template-pack",
+    "ai-studio",
+    "platform"
+   ],
+   "sources": [
+    "S01"
+   ],
+   "theoryEvidence": "T",
+   "demoEvidence": "H",
+   "interactive": true
+  },
+  {
+   "id": "EM03",
+   "name": "盈亏平衡与目标利润",
+   "en": "Break-even and Target Profit",
+   "question": "需要卖多少才能覆盖投入？",
+   "theory": "S01,S02。",
+   "levels": [
+    "X"
+   ],
+   "levelText": "X。",
+   "formula": "Q_BE=ceil(F/m)；Q_target=ceil((F+P_target)/m)，m>0,F≥0,P_target≥0。",
+   "demo": "F=10000,m=29：345 单；目标利润5000：518 单。",
+   "boundaries": "m≤0 且 F>0 无法靠销量打平；F=0,m=0 全部销量均打平；m<0,F=0 仅零销量打平。容量/需求不足亦不可达。",
+   "visualization": "交叉点与可行区。",
+   "related": [
+    "EM02",
+    "EM04",
+    "EM18"
+   ],
+   "entities": [
+    "prompt-template-pack",
+    "gpu-cluster",
+    "platform"
+   ],
+   "sources": [
+    "S01",
+    "S02"
+   ],
+   "theoryEvidence": "T",
+   "demoEvidence": "H",
+   "interactive": true
+  },
+  {
+   "id": "EM04",
+   "name": "安全边际与经营杠杆",
+   "en": "Margin of Safety and Operating Leverage",
+   "question": "销量波动如何放大利润波动？",
+   "theory": "S03。",
+   "levels": [
+    "X"
+   ],
+   "levelText": "X。",
+   "formula": "连续口径 Q*=F/m；MOS=(Q−Q*)/Q；DOL=Qm/P。",
+   "demo": "Q=500,m=29,F=10000：MOS≈31.03%，DOL≈3.22；销量下降10%，P 从4500降至3050。",
+   "boundaries": "Q>0,m>0,P>0；DOL 在盈亏平衡点无定义，不能用负利润杠杆作常规风险比较；价格和成本不变。",
+   "visualization": "销量与利润敏感曲线。",
+   "related": [
+    "EM02",
+    "EM03",
+    "EM26"
+   ],
+   "entities": [
+    "prompt-template-pack",
+    "ai-studio",
+    "platform"
+   ],
+   "sources": [
+    "S03"
+   ],
+   "theoryEvidence": "T",
+   "demoEvidence": "H",
+   "interactive": true
+  },
+  {
+   "id": "EM05",
+   "name": "混合销售与贡献结构",
+   "en": "Sales Mix",
+   "question": "高收入产品一定贡献最多吗？",
+   "theory": "S01。",
+   "levels": [
+    "X",
+    "L2",
+    "L4"
+   ],
+   "levelText": "X/L2/L4。",
+   "formula": "各产品 i：收入 Ri=piQi，贡献 Ci=(pi−vi)Qi，P=ΣCi−F。固定组合权重 wi 时加权单位贡献=Σwi mi。",
+   "demo": "A:100单×30贡献=3000；B:20单×200=4000；F=5000，P=2000。",
+   "boundaries": "不同计量单位不能直接加权；固定组合需明确组合包；共享成本分配不等于可避免成本。",
+   "visualization": "贡献堆叠条形。",
+   "related": [
+    "EM02",
+    "EM21",
+    "EM25"
+   ],
+   "entities": [
+    "prompt-template-pack",
+    "all-in-one-workbench",
+    "platform"
+   ],
+   "sources": [
+    "S01"
+   ],
+   "theoryEvidence": "T",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM06",
+   "name": "相关成本与沉没成本",
+   "en": "Relevant and Sunk Costs",
+   "question": "过去投入很多是否应该继续？",
+   "theory": "S04。",
+   "levels": [
+    "X"
+   ],
+   "levelText": "X。",
+   "formula": "比较未来增量净收益 Δ=ΔR−ΔC−机会成本；不可回收历史支出不参与比较。",
+   "demo": "已支出20000；续做新增成本6000、未来收入9000；停止无后续净收益：续做增量3000。",
+   "boundaries": "可出售资产的残值、解约费、声誉与合同义务是未来相关因素；示例不意味着必定继续。",
+   "visualization": "继续/停止差额桥。",
+   "related": [
+    "EM07",
+    "EM08",
+    "EM16"
+   ],
+   "entities": [
+    "workflow",
+    "model-training",
+    "video-production"
+   ],
+   "sources": [
+    "S04"
+   ],
+   "theoryEvidence": "T",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM07",
+   "name": "自制与外购",
+   "en": "Make or Buy",
+   "question": "自己做是否真的更便宜？",
+   "theory": "S04,S05。",
+   "levels": [
+    "X",
+    "L0",
+    "L1",
+    "L2",
+    "L3"
+   ],
+   "levelText": "X/L0–L3。",
+   "formula": "Make=可避免固定成本+单位增量成本×Q+机会成本；Buy=报价×Q+验收/集成成本。",
+   "demo": "Q=100，自制固定2000、单价30、机会成本1000：6000；外购55/件+验收300：5800。",
+   "boundaries": "不可避免固定成本不计入差额；质量/IP/供应稳定性要等价比较。",
+   "visualization": "方案差额条形。",
+   "related": [
+    "EM06",
+    "EM08",
+    "EM30",
+    "EM33"
+   ],
+   "entities": [
+    "cloud-service",
+    "compute-rental",
+    "gpu-cluster"
+   ],
+   "sources": [
+    "S04",
+    "S05"
+   ],
+   "theoryEvidence": "T",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM08",
+   "name": "机会成本与资源配置",
+   "en": "Opportunity Cost",
+   "question": "同一资源用于不同任务，放弃了什么？",
+   "theory": "S04。",
+   "levels": [
+    "X"
+   ],
+   "levelText": "X。",
+   "formula": "OC=最佳可行被放弃方案的增量净贡献；经济增益=本方案贡献−OC。",
+   "demo": "同一工程师40小时：A贡献6000，B贡献8000；选A的相对差额−2000。",
+   "boundaries": "互斥且约束一致；不可把多个互斥替代收益相加；不将机会成本混进会计利润。",
+   "visualization": "并排方案对照。",
+   "related": [
+    "EM06",
+    "EM07",
+    "EM21"
+   ],
+   "entities": [
+    "video-production",
+    "workflow",
+    "ai-studio"
+   ],
+   "sources": [
+    "S04"
+   ],
+   "theoryEvidence": "T",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM09",
+   "name": "定价与需求弹性",
+   "en": "Price Elasticity",
+   "question": "涨价后销量下降，利润还会提高吗？",
+   "theory": "S01;M推导。",
+   "levels": [
+    "X",
+    "L2",
+    "L4"
+   ],
+   "levelText": "X/L2/L4。",
+   "formula": "弧弹性=((Q2−Q1)/((Q1+Q2)/2))/((p2−p1)/((p1+p2)/2))；比较(p−v)Q。",
+   "demo": "p从100到120，Q从1000到800，v=40：贡献60000→64000；弧弹性≈−1.22。",
+   "boundaries": "两点只能描述假设或观测区间，不证明需求因果，不向区间外拟合。",
+   "visualization": "价格-数量-贡献对照。",
+   "related": [
+    "EM02",
+    "EM26"
+   ],
+   "entities": [
+    "prompt-template-pack",
+    "paid-audience",
+    "platform"
+   ],
+   "sources": [
+    "S01"
+   ],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM10",
+   "name": "获客成本与回收期",
+   "en": "CAC and Payback",
+   "question": "获得一个客户多久能收回投入？",
+   "theory": "S07。",
+   "levels": [
+    "X",
+    "L2",
+    "L4"
+   ],
+   "levelText": "X/L2/L4。",
+   "formula": "CAC=归属获客支出/新增客户数；回收期=CAC/每客户每期贡献（不含该次CAC）。",
+   "demo": "获客30000、新增100人，CAC=300；月贡献60，静态回收5个月。",
+   "boundaries": "新增付费客户与注册用户不能混用；队列流失、回款延迟会改变实际回收；零客户不可计算。",
+   "visualization": "累计贡献与获客支出交叉。",
+   "related": [
+    "EM11",
+    "EM12",
+    "EM43"
+   ],
+   "entities": [
+    "paid-ads",
+    "prompt-template-pack",
+    "ai-studio"
+   ],
+   "sources": [
+    "S07"
+   ],
+   "theoryEvidence": "T",
+   "demoEvidence": "H",
+   "interactive": true
+  },
+  {
+   "id": "EM11",
+   "name": "客户生命周期贡献",
+   "en": "Customer Lifetime Value",
+   "question": "一个客户长期是否值得获取？",
+   "theory": "S07。",
+   "levels": [
+    "X",
+    "L2",
+    "L4"
+   ],
+   "levelText": "X/L2/L4。",
+   "formula": "LTV_T=Σ(s_t c_t/(1+r)^t)，s_t=第t期仍活跃概率，c_t=活跃客户贡献；净获客价值=LTV−CAC。简化常数流失 h、首期活跃、无折现时 LTV=c/h。",
+   "demo": "c=60/月,h=5%，简化LTV=1200；CAC=300，差额900，比值4。",
+   "boundaries": "h=0 不使用无限期公式；短历史、客户异质性、扩张收入、折现需队列模型；比值4非行业标准。",
+   "visualization": "队列累计贡献曲线。",
+   "related": [
+    "EM10",
+    "EM12",
+    "EM13",
+    "EM26"
+   ],
+   "entities": [
+    "prompt-template-pack",
+    "paid-audience",
+    "platform"
+   ],
+   "sources": [
+    "S07"
+   ],
+   "theoryEvidence": "T",
+   "demoEvidence": "H",
+   "interactive": true
+  },
+  {
+   "id": "EM12",
+   "name": "留存、流失与队列",
+   "en": "Cohort Retention",
+   "question": "相同新增用户下，留存差异如何改变存量？",
+   "theory": "S07。",
+   "levels": [
+    "X",
+    "L2",
+    "L4"
+   ],
+   "levelText": "X/L2/L4。",
+   "formula": "N_t=N_(t−1)(1−h_t)+A_t；同一队列留存率=存活人数/初始人数。",
+   "demo": "初始1000，月流失10%，每月新增100：总存量仍1000；原队列两月后810。",
+   "boundaries": "新增时点固定为期末；复活、付费降级及自然用户流失须独立定义。",
+   "visualization": "队列热力图/存量曲线。",
+   "related": [
+    "EM10",
+    "EM11",
+    "EM13"
+   ],
+   "entities": [
+    "free-audience",
+    "paid-audience",
+    "platform"
+   ],
+   "sources": [
+    "S07"
+   ],
+   "theoryEvidence": "T",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM13",
+   "name": "经常性收入与净收入留存",
+   "en": "MRR and NRR",
+   "question": "订阅客户增加为什么收入可能仍下降？",
+   "theory": "S07,S08。",
+   "levels": [
+    "X",
+    "L2"
+   ],
+   "levelText": "X/L2。",
+   "formula": "MRR_end=MRR_start+新增+扩张−收缩−流失；NRR=(start+扩张−收缩−流失)/start。",
+   "demo": "start=10000,新增3000,扩张1500,收缩500,流失2000：MRR=12000,NRR=90%。",
+   "boundaries": "MRR 是归一化经常性收入，不含一次性费用；NRR不含新客；起始为0不可算；>100%合法。",
+   "visualization": "MRR瀑布图。",
+   "related": [
+    "EM11",
+    "EM12",
+    "EM35"
+   ],
+   "entities": [
+    "ai-studio",
+    "model-hosting",
+    "platform"
+   ],
+   "sources": [
+    "S07",
+    "S08"
+   ],
+   "theoryEvidence": "T",
+   "demoEvidence": "H",
+   "interactive": true
+  },
+  {
+   "id": "EM14",
+   "name": "现金流滚动预算",
+   "en": "Rolling Cash Budget",
+   "question": "为何账面盈利还会缺钱？",
+   "theory": "S09。",
+   "levels": [
+    "X"
+   ],
+   "levelText": "X。",
+   "formula": "B_t=B_(t−1)+实际收款−实际付款+净融资；资金缺口=max(0,−min B_t)（无融资情景）。",
+   "demo": "初始15万，每月成本及现金支出10万，确认收入14万，三个月后收款：前3月余额5、−5、−15万，第4月−11万；最低缺口15万。",
+   "boundaries": "负余额代表融资需求；不等同实际透支；利润每月4万的前提是成本均费用化且无其他项目。",
+   "visualization": "利润与现金双曲线。",
+   "related": [
+    "EM15",
+    "EM16",
+    "EM17",
+    "EM46"
+   ],
+   "entities": [
+    "video-production",
+    "platform",
+    "contractor"
+   ],
+   "sources": [
+    "S09"
+   ],
+   "theoryEvidence": "T",
+   "demoEvidence": "H",
+   "interactive": true
+  },
+  {
+   "id": "EM15",
+   "name": "营运资本与现金转换周期",
+   "en": "Working Capital and Cash Conversion Cycle",
+   "question": "资金被库存和账期占用多久？",
+   "theory": "S09,S10。",
+   "levels": [
+    "X"
+   ],
+   "levelText": "X。",
+   "formula": "NWC=流动资产−流动负债；CCC=DIO+DSO−DPO；各天数用同期间平均余额/对应成本或赊销额×期间天数。",
+   "demo": "DIO=20,DSO=60,DPO=30天：CCC=50天；若每日相关现金成本2000，且各项适用同一成本口径，简化资金需求约10万。",
+   "boundaries": "收入和成本分母通常不同，不能普遍用CCC×日成本精确计算；服务业在制品需按合同与会计口径处理。",
+   "visualization": "时间轴与资金占用。",
+   "related": [
+    "EM14",
+    "EM46"
+   ],
+   "entities": [
+    "contractor",
+    "video-production",
+    "platform"
+   ],
+   "sources": [
+    "S09",
+    "S10"
+   ],
+   "theoryEvidence": "T",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM16",
+   "name": "投资回收期与简单ROI",
+   "en": "Payback and Simple ROI",
+   "question": "投入多久回收，累计回报是多少？",
+   "theory": "S11。",
+   "levels": [
+    "X",
+    "L0",
+    "L2"
+   ],
+   "levelText": "X/L0/L2。",
+   "formula": "以增量净现金流 CF_t 计算累计回收；简单ROI=(累计净现金流含残值−初始投资)/初始投资。",
+   "demo": "初始60000，每月净现金10000，12月累计120000：回收6月，12月ROI=100%。",
+   "boundaries": "不含折现；期中回收需说明均匀流入假设；不以会计利润替代现金；多次反转需注明。",
+   "visualization": "累计现金流曲线。",
+   "related": [
+    "EM17",
+    "EM30",
+    "EM37"
+   ],
+   "entities": [
+    "gpu-cluster",
+    "comfyui",
+    "workflow"
+   ],
+   "sources": [
+    "S11"
+   ],
+   "theoryEvidence": "T",
+   "demoEvidence": "H",
+   "interactive": true
+  },
+  {
+   "id": "EM17",
+   "name": "净现值与内部收益率",
+   "en": "NPV and IRR",
+   "question": "未来现金与今天投入如何比较？",
+   "theory": "S11,S12。",
+   "levels": [
+    "X",
+    "L0",
+    "L2"
+   ],
+   "levelText": "X/L0/L2。",
+   "formula": "NPV=−I0+Σ CF_t/(1+r)^t；IRR 为使NPV=0的利率。",
+   "demo": "I0=10000，两年各6000，年折现10%：NPV≈413.22；IRR≈13.07%。",
+   "boundaries": "现金流、折现周期一致；非传统现金流可能多解或无解，互斥项目优先比较同口径NPV；折现率是外部输入。",
+   "visualization": "NPV-折现率曲线。",
+   "related": [
+    "EM14",
+    "EM16",
+    "EM48"
+   ],
+   "entities": [
+    "gpu-cluster",
+    "model-hosting",
+    "workflow"
+   ],
+   "sources": [
+    "S11",
+    "S12"
+   ],
+   "theoryEvidence": "T",
+   "demoEvidence": "H",
+   "interactive": true
+  },
+  {
+   "id": "EM18",
+   "name": "产能与利用率",
+   "en": "Capacity Utilization",
+   "question": "闲置资源为什么推高单位成本？",
+   "theory": "S01;M推导。",
+   "levels": [
+    "X",
+    "L0",
+    "L3"
+   ],
+   "levelText": "X/L0/L3。",
+   "formula": "有效产能 K，实际合格产出 Q≤K，u=Q/K；AC=F/Q+v。",
+   "demo": "K=1000件/月，Q=400，F=12000,v=5：u=40%,AC=35；Q=800时AC=20。",
+   "boundaries": "产能要注明理论/有效/可售；需求不足和设备闲置不等同，不能混用GPU忙碌率。",
+   "visualization": "利用率与成本曲线。",
+   "related": [
+    "EM01",
+    "EM19",
+    "EM29"
+   ],
+   "entities": [
+    "gpu-cluster",
+    "video-production",
+    "compute-rental"
+   ],
+   "sources": [
+    "S01"
+   ],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM19",
+   "name": "瓶颈与系统吞吐",
+   "en": "Bottleneck Throughput",
+   "question": "优化非瓶颈是否提高全线产量？",
+   "theory": "S06;M推导。",
+   "levels": [
+    "X",
+    "L3"
+   ],
+   "levelText": "X/L3。",
+   "formula": "串联系统稳定产能上界=min(K_i)，假设每单位均经过各阶段；实际产出≤需求与该上界。",
+   "demo": "剧本12、生成8、剪辑5条/日，需求10：上界5；生成8→16仍5；剪辑5→9则上界9。",
+   "boundaries": "不同工序需换算为同等成品单位；返工、并行、波动、缺料会降低实际吞吐。",
+   "visualization": "生产线容量条形。",
+   "related": [
+    "EM18",
+    "EM20",
+    "EM21",
+    "EM40"
+   ],
+   "entities": [
+    "video-production",
+    "editing",
+    "storyboard"
+   ],
+   "sources": [
+    "S06"
+   ],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": true
+  },
+  {
+   "id": "EM20",
+   "name": "在制品与交付周期",
+   "en": "Work in Process and Flow Time",
+   "question": "积压量与交付时间有什么关系？",
+   "theory": "S13。",
+   "levels": [
+    "X",
+    "L3"
+   ],
+   "levelText": "X/L3。",
+   "formula": "稳定系统长期均值 Little定律 L=λW；L=在制件数，λ=完成流率(件/日)，W=平均停留日数。",
+   "demo": "平均在制40件，日完成5件：平均周期8日。",
+   "boundaries": "稳定、相同边界与长期均值；不直接预测某件交期，不把相关关系当单向因果。",
+   "visualization": "库存-流率-周期关系。",
+   "related": [
+    "EM19",
+    "EM40",
+    "EM46"
+   ],
+   "entities": [
+    "video-production",
+    "editing",
+    "qc-acceptance"
+   ],
+   "sources": [
+    "S13"
+   ],
+   "theoryEvidence": "T",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM21",
+   "name": "受限资源贡献",
+   "en": "Contribution per Constrained Resource",
+   "question": "有限剪辑时间应该优先做哪类订单？",
+   "theory": "S06。",
+   "levels": [
+    "X",
+    "L3"
+   ],
+   "levelText": "X/L3。",
+   "formula": "每单位瓶颈贡献=m_i/b_i；单约束、可分割且线性时按该指标排序并满足需求上限。",
+   "demo": "A贡献300、占3小时=100/小时；B贡献200、占1小时=200/小时；6小时且B需求≥6：B贡献1200，A仅600。",
+   "boundaries": "整数订单、多瓶颈、合同约束需优化而非简单排序。",
+   "visualization": "瓶颈单位贡献排名。",
+   "related": [
+    "EM05",
+    "EM08",
+    "EM19"
+   ],
+   "entities": [
+    "editing",
+    "live-shoot",
+    "video-production"
+   ],
+   "sources": [
+    "S06"
+   ],
+   "theoryEvidence": "T",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM22",
+   "name": "规模经济与阶梯成本",
+   "en": "Scale and Step Costs",
+   "question": "为何扩大规模会突然增加成本？",
+   "theory": "S01;M推导。",
+   "levels": [
+    "X",
+    "L0",
+    "L3"
+   ],
+   "levelText": "X/L0/L3。",
+   "formula": "F(Q)=各产能区间固定成本；TC=F(Q)+vQ；按区间计算，不能单一直线外推。",
+   "demo": "≤500件F=10000；501–1000件F=18000；v=20。500件AC=40；501件AC≈55.93。",
+   "boundaries": "区间边界为假设；扩容投资、需求及质量需另考虑。",
+   "visualization": "阶梯总成本曲线。",
+   "related": [
+    "EM01",
+    "EM18",
+    "EM19"
+   ],
+   "entities": [
+    "gpu-cluster",
+    "video-production",
+    "platform"
+   ],
+   "sources": [
+    "S01"
+   ],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM23",
+   "name": "学习曲线",
+   "en": "Learning Curve",
+   "question": "经验积累是否降低制作工时？",
+   "theory": "M参数化模型。",
+   "levels": [
+    "X",
+    "L3"
+   ],
+   "levelText": "X/L3。",
+   "formula": "第n件工时 T_n=T_1 n^b，b=ln(s)/ln2，s为产量翻倍后的单件工时比例。",
+   "demo": "T1=10小时，s=80%，第8件5.12小时；总工时需ΣT_n，不是8×5.12。",
+   "boundaries": "单件曲线不同于累计平均曲线；技术变化、人员更替及工时下限会破坏假设。",
+   "visualization": "单件工时曲线。",
+   "related": [
+    "EM18",
+    "EM37",
+    "EM39"
+   ],
+   "entities": [
+    "editing",
+    "video-production",
+    "ai-anime-drama"
+   ],
+   "sources": [],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM24",
+   "name": "利润池与价值捕获",
+   "en": "Profit Pool and Value Capture",
+   "question": "交易规模大的一环一定赚得最多吗？",
+   "theory": "M推导。",
+   "levels": [
+    "X"
+   ],
+   "levelText": "X。",
+   "formula": "同一边界各主体 P_i=外部及内部收入−成本；利润池=ΣP_i，合并口径抵销内部交易。",
+   "demo": "A利润20，B利润−5，C利润35：合计50；C占净利润池70%，B为−10%。",
+   "boundaries": "负利润使份额非概率；总利润≤0不展示常规占比饼图；不以假设推断行业利润排名。",
+   "visualization": "发散条形/利润桥。",
+   "related": [
+    "EM25",
+    "EM45",
+    "EM49"
+   ],
+   "entities": [
+    "platform",
+    "distribution",
+    "contractor"
+   ],
+   "sources": [],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM25",
+   "name": "纵向整合与内部交易",
+   "en": "Vertical Integration",
+   "question": "收购上游是否真的消除成本？",
+   "theory": "S04;M推导。",
+   "levels": [
+    "X",
+    "L0",
+    "L1",
+    "L2",
+    "L3",
+    "L4"
+   ],
+   "levelText": "X/L0–L4。",
+   "formula": "独立主体经营结果相加；内部收入与内部采购抵销；整合增量=可避免外购−新增内部成本−机会成本−整合成本。",
+   "demo": "原采购10000，内部实际新增成本7000，整合新增费用2000：增量1000。",
+   "boundaries": "内部转移价不创造合并利润；不假定整合必然成功。",
+   "visualization": "前后成本桥。",
+   "related": [
+    "EM07",
+    "EM08",
+    "EM24"
+   ],
+   "entities": [
+    "platform",
+    "distribution",
+    "contractor"
+   ],
+   "sources": [
+    "S04"
+   ],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM26",
+   "name": "敏感性与情景分析",
+   "en": "Sensitivity and Scenarios",
+   "question": "哪个变量变化最影响结果？",
+   "theory": "S02。",
+   "levels": [
+    "X"
+   ],
+   "levelText": "X。",
+   "formula": "单变量差额 ΔY=Y(x+Δx)−Y(x)；多变量情景按一致假设联合计算。",
+   "demo": "EM02基准利润4500；售价下降10%至89.1，利润−450；CAC增加10元/单，利润−500。",
+   "boundaries": "同幅度百分比或明确绝对变动才可比较；敏感性非概率；交互效应需联合场景。",
+   "visualization": "龙卷风图/二维热力图。",
+   "related": [
+    "EM02",
+    "EM03",
+    "EM27",
+    "EM49"
+   ],
+   "entities": [
+    "prompt-template-pack",
+    "paid-ads",
+    "video-production"
+   ],
+   "sources": [
+    "S02"
+   ],
+   "theoryEvidence": "T",
+   "demoEvidence": "H",
+   "interactive": true
+  },
+  {
+   "id": "EM27",
+   "name": "期望收益与损失概率",
+   "en": "Expected Value and Downside",
+   "question": "平均赚钱是否意味着风险小？",
+   "theory": "M概率推导。",
+   "levels": [
+    "X",
+    "L4"
+   ],
+   "levelText": "X/L4。",
+   "formula": "E[P]=Σp_i P_i；Pr(loss)=Σ_{P_i<0}p_i；概率非负且总和1。",
+   "demo": "20%获利100000、80%亏损20000：期望4000，亏损概率80%。",
+   "boundaries": "概率是输入假设而非预测；期望不保证单次结果；不能忽略最大亏损及现金约束。",
+   "visualization": "离散概率分布。",
+   "related": [
+    "EM26",
+    "EM28",
+    "EM48"
+   ],
+   "entities": [
+    "ai-anime-drama",
+    "live-action-drama",
+    "platform"
+   ],
+   "sources": [],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM28",
+   "name": "风险敞口与压力测试",
+   "en": "Exposure and Stress Test",
+   "question": "最坏情况下需要多少资金？",
+   "theory": "M推导。",
+   "levels": [
+    "X"
+   ],
+   "levelText": "X。",
+   "formula": "给定场景的资金缺口=−min(0,min_t B_t)；压力损失=基准结果−压力结果。",
+   "demo": "EM14账期从3月延至4月：前4月余额最低−25万，相对基准额外缺口10万。",
+   "boundaries": "仅对指定压力情景成立；不是VaR或概率预测；需区分损失与资金占用。",
+   "visualization": "现金情景带。",
+   "related": [
+    "EM14",
+    "EM26",
+    "EM27",
+    "EM46"
+   ],
+   "entities": [
+    "video-production",
+    "platform",
+    "contractor"
+   ],
+   "sources": [],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM29",
+   "name": "GPU出租利用率",
+   "en": "GPU Rental Utilization",
+   "question": "出租多少小时才能覆盖设备成本？",
+   "theory": "S14;M。",
+   "levels": [
+    "L0"
+   ],
+   "levelText": "L0。",
+   "formula": "H=可售小时/月,u=售出比例,p=每售出小时收入,v=每售出小时变动成本,F=月固定成本。P=Hu(p−v)−F；u*=F/[H(p−v)]。",
+   "demo": "H=720,u=50%,p=3,v=0.5,F=1200：贡献900，经营结果−300；打平480小时，66.67%。",
+   "boundaries": "此例有变动成本，与既有H05无变动成本场景不同；空闲电费若有计入F；u*>1不可达。",
+   "visualization": "利用率利润曲线。",
+   "related": [
+    "EM03",
+    "EM18",
+    "EM30"
+   ],
+   "entities": [
+    "gpu-cluster",
+    "compute-rental",
+    "cloud-vendor"
+   ],
+   "sources": [
+    "S14"
+   ],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": true
+  },
+  {
+   "id": "EM30",
+   "name": "GPU自购与租用",
+   "en": "Own versus Rent GPU",
+   "question": "多少用量下自购更经济？",
+   "theory": "S14;M。",
+   "levels": [
+    "L0"
+   ],
+   "levelText": "L0。",
+   "formula": "月经济成本 Own=(I−S)/n+F+vh；Rent=ph；h*=[(I−S)/n+F]/(p−v)。",
+   "demo": "I=24000,S=6000,n=36月,F=300,v=0.5,p=3：固定800/月，交叉320小时/月；400小时自购1000、租用1200。",
+   "boundaries": "直线折旧为简化经济成本，不是现金回收；融资、故障、容量、残值风险另计。",
+   "visualization": "成本交叉曲线。",
+   "related": [
+    "EM07",
+    "EM16",
+    "EM29",
+    "EM33"
+   ],
+   "entities": [
+    "gpu-cluster",
+    "compute-rental",
+    "accel-hardware"
+   ],
+   "sources": [
+    "S14"
+   ],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": true
+  },
+  {
+   "id": "EM31",
+   "name": "存储与分发成本",
+   "en": "Storage and Delivery Cost",
+   "question": "生成素材积累和播放为什么持续花钱？",
+   "theory": "M;S14仅基础设施计费背景。",
+   "levels": [
+    "L0"
+   ],
+   "levelText": "L0。",
+   "formula": "C=平均存储GB×月单价+出网GB×单价+请求次数×单价+固定费用。",
+   "demo": "平均2000GB×0.1+出网5000GB×0.2+请求费100：1300/月。",
+   "boundaries": "GB定义、地区、缓存、流量阶梯、跨区域费用需按合同；不把所有播放流量视为源站出网。",
+   "visualization": "成本分解条形。",
+   "related": [
+    "EM01",
+    "EM39",
+    "EM44"
+   ],
+   "entities": [
+    "storage",
+    "cdn",
+    "platform"
+   ],
+   "sources": [
+    "S14"
+   ],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM32",
+   "name": "模型调用计费",
+   "en": "Model API Billing",
+   "question": "输入输出Token及重试如何影响账单？",
+   "theory": "M。",
+   "levels": [
+    "L1"
+   ],
+   "levelText": "L1。",
+   "formula": "C=(Tin pin+Tout pout)/10^6+其他计费项；价格单位元/百万Token。",
+   "demo": "1000次请求，每次输入2000、输出500Token；价格2与8元/百万：输入4+输出4=8元。",
+   "boundaries": "缓存、批量、推理Token、图像和视频按实际计费规则；请求数不等于Token；不使用厂商现价。",
+   "visualization": "输入输出成本分解。",
+   "related": [
+    "EM33",
+    "EM34",
+    "EM38"
+   ],
+   "entities": [
+    "model-hosting",
+    "llm",
+    "video-gen"
+   ],
+   "sources": [],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM33",
+   "name": "API与自部署成本交叉",
+   "en": "API versus Self-hosted Inference",
+   "question": "调用规模达到多少时自部署成本较低？",
+   "theory": "S14;M。",
+   "levels": [
+    "L1",
+    "L2"
+   ],
+   "levelText": "L1/L2。",
+   "formula": "API=aQ；Self=F+bQ；Q*=F/(a−b)，a>b。",
+   "demo": "a=0.12,b=0.03,F=6000/月,Q=80000：9600对8400；交叉66666.67次/月，66667次起自部署严格低于API。",
+   "boundaries": "服务质量、有效产出和延迟等价；容量不足不推荐自部署；a≤b且F>0无交叉；F=0单独处理。",
+   "visualization": "双成本曲线。",
+   "related": [
+    "EM07",
+    "EM18",
+    "EM30",
+    "EM32"
+   ],
+   "entities": [
+    "model-hosting",
+    "cloud-service",
+    "gpu-cluster"
+   ],
+   "sources": [
+    "S14"
+   ],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": true
+  },
+  {
+   "id": "EM34",
+   "name": "多模型路由与升级成本",
+   "en": "Model Routing Economics",
+   "question": "先用便宜模型再升级是否省钱？",
+   "theory": "M。",
+   "levels": [
+    "L1",
+    "L2"
+   ],
+   "levelText": "L1/L2。",
+   "formula": "先低价成本 a，失败后升级比例 f，升级成本 b；期望尝试成本=a+fb；若最终合格率 y，单位合格成本=(a+fb)/y。",
+   "demo": "a=2,b=10,f=30%,y=80%：每任务5、每合格任务6.25；全高价b=10且合格率90%：11.11。",
+   "boundaries": "失败检测和路由开销另计；不可假定升级必成功；质量分布与延迟不同则不能只比较成本。",
+   "visualization": "路由分支及成本对照。",
+   "related": [
+    "EM32",
+    "EM38",
+    "EM40"
+   ],
+   "entities": [
+    "model-gateway",
+    "llm",
+    "video-gen"
+   ],
+   "sources": [],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM35",
+   "name": "软件订阅与买断",
+   "en": "Subscription versus One-off License",
+   "question": "持续维护需要怎样的收入结构？",
+   "theory": "S07;M。",
+   "levels": [
+    "L2"
+   ],
+   "levelText": "L2。",
+   "formula": "买断贡献=Q(p−v)−F；订阅期贡献=N(p−v)−F；长期比较用队列累计现金流。",
+   "demo": "同批100客户，买断199、交付30：16900；订阅39/月、服务9/月且不流失，6月累计18000；均未扣共同固定成本。",
+   "boundaries": "不能把6月累计与月收入混比；流失、获客、折现、售后差异需纳入；非订阅必胜。",
+   "visualization": "累计贡献交叉。",
+   "related": [
+    "EM11",
+    "EM13",
+    "EM36"
+   ],
+   "entities": [
+    "comfyui",
+    "workflow",
+    "prompt-template-pack"
+   ],
+   "sources": [
+    "S07"
+   ],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM36",
+   "name": "低价商品及后端漏斗",
+   "en": "Front-end and Back-end Funnel",
+   "question": "低价入口需要多少后端转化才能成立？",
+   "theory": "M;既有案例。",
+   "levels": [
+    "L2",
+    "L4"
+   ],
+   "levelText": "L2/L4。",
+   "formula": "N前端订单,p前端净收入,v前端变动成本含CAC,b后端每转化客户净贡献,q转化率,F固定成本。P=N(p−v)+Nqb−F；q*=[F−N(p−v)]/(Nb)。",
+   "demo": "N=500,p=9.9,v=0,b=300,q=5%,F=65000：P=−52550；q*=40.0333%；保持25名后端客户则所需每人贡献2402。",
+   "boundaries": "此例为既有底稿口径，v=0是演示非现实；q*≤0表示不需后端，>1不可达；b≤0需单独判断；未扣未知成本。",
+   "visualization": "漏斗与转化率热力图。",
+   "related": [
+    "EM02",
+    "EM03",
+    "EM10",
+    "EM11"
+   ],
+   "entities": [
+    "prompt-template-pack",
+    "case-99-funnel",
+    "front-end-offer"
+   ],
+   "sources": [],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": true
+  },
+  {
+   "id": "EM37",
+   "name": "自动化与工作流投资回报",
+   "en": "Workflow Automation ROI",
+   "question": "节省人工是否足以覆盖开发维护？",
+   "theory": "S04;M。",
+   "levels": [
+    "L2",
+    "L3"
+   ],
+   "levelText": "L2/L3。",
+   "formula": "每期净现金节省=实际可避免工时×边际人工现金成本−新增模型费−维护费；回收期=开发投入/正净节省。",
+   "demo": "开发30000，月可避免工时100×80，模型费1500，维护1500：净节省5000/月，6月回收。",
+   "boundaries": "节省时间不等于现金节省；未裁减工时或增加可售产出时，应分别展示释放产能及机会成本。",
+   "visualization": "投资与累计节省曲线。",
+   "related": [
+    "EM08",
+    "EM16",
+    "EM19",
+    "EM23"
+   ],
+   "entities": [
+    "workflow",
+    "comfyui",
+    "editing"
+   ],
+   "sources": [
+    "S04"
+   ],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM38",
+   "name": "有效镜头成本与重试",
+   "en": "Effective Usable Shot Cost",
+   "question": "单次便宜为何成片更贵？",
+   "theory": "M;既有案例。",
+   "levels": [
+    "L1",
+    "L3"
+   ],
+   "levelText": "L3/L1。",
+   "formula": "单次尝试成本 c、合格率 y，独立同分布无限重试下每个合格镜头期望尝试1/y；N个目标的期望生成成本=Nc/y；另计人工、额外明确批次。",
+   "demo": "c=2,y=25%,N=100：400次、800元、8元/合格镜头；y=50%时200次、400元、4元。",
+   "boundaries": "y=0不可达；有限重试时成功率1−(1−y)^k，不能把1/y再无条件乘重试倍数；已有计算器额外轮次口径需明确为额外批次假设，不能误称标准概率模型。",
+   "visualization": "成本-合格率非线性曲线。",
+   "related": [
+    "EM32",
+    "EM34",
+    "EM39",
+    "EM40"
+   ],
+   "entities": [
+    "video-gen",
+    "video-production",
+    "storyboard"
+   ],
+   "sources": [],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": true
+  },
+  {
+   "id": "EM39",
+   "name": "单部作品制作成本",
+   "en": "Production Cost Build-up",
+   "question": "一部短剧有哪些真实成本项？",
+   "theory": "M。",
+   "levels": [
+    "L3"
+   ],
+   "levelText": "L3。",
+   "formula": "C=剧本+授权+生成+拍摄+音频+剪辑+质检+交付+归属间接成本；生成项可引用EM38。",
+   "demo": "剧本3000、授权5000、生成800、音频2000、剪辑6000、质检1000、交付200、间接2000、拍摄0（纯AI假设）：合计20000。",
+   "boundaries": "不得重复加入生成项已含的人力；返工、税、营销、融资明确是否排除；作品长度质量相同才可比较。",
+   "visualization": "成本瀑布图。",
+   "related": [
+    "EM01",
+    "EM31",
+    "EM38",
+    "EM41",
+    "EM49"
+   ],
+   "entities": [
+    "video-production",
+    "script",
+    "editing"
+   ],
+   "sources": [],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM40",
+   "name": "质量返工与瓶颈成本",
+   "en": "Quality and Rework",
+   "question": "提升一次通过率能释放多少产能？",
+   "theory": "M。",
+   "levels": [
+    "L3"
+   ],
+   "levelText": "L3。",
+   "formula": "N件一次检验，通过率 y；只允许一次返工、每个失败件返工成本 c_r，期望额外成本=N(1−y)c_r；返工成功率 z，则最终合格量=N[y+(1−y)z]。",
+   "demo": "N=100,y=70%,c_r=20,z=80%：返工成本600，预计94件合格；y=90%时200元、98件。",
+   "boundaries": "与无限重试模型不同；失败相关性、缺陷严重度、等待时间独立处理。",
+   "visualization": "质量漏斗与返工成本。",
+   "related": [
+    "EM19",
+    "EM20",
+    "EM38",
+    "EM39"
+   ],
+   "entities": [
+    "qc-acceptance",
+    "editing",
+    "video-production"
+   ],
+   "sources": [],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM41",
+   "name": "版权授权与摊销",
+   "en": "IP License and Cost Allocation",
+   "question": "版权成本如何分配至可销售作品？",
+   "theory": "M;S15收入原则背景。",
+   "levels": [
+    "L3",
+    "L4"
+   ],
+   "levelText": "L3/L4。",
+   "formula": "管理分摊=授权费/预计同权利范围有效作品数；分成型授权成本=保底之外按合同应付金额，若保底可抵扣则总额=max(保底,累计应计分成)。",
+   "demo": "授权费60000预计6部：10000/部；最终仅3部则按3部管理分摊20000/部。",
+   "boundaries": "分摊非正式会计摊销政策；地域、期限、媒介、保底是否可抵扣按合同；不能假定拥有完整权利。",
+   "visualization": "授权成本与产量对照。",
+   "related": [
+    "EM06",
+    "EM39",
+    "EM45"
+   ],
+   "entities": [
+    "ip-license",
+    "ip-holder",
+    "ip-adaptation"
+   ],
+   "sources": [
+    "S15"
+   ],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM42",
+   "name": "投流漏斗与获客",
+   "en": "Paid Acquisition Funnel",
+   "question": "广告花费如何变成付费用户？",
+   "theory": "M;既有计算器。",
+   "levels": [
+    "L4"
+   ],
+   "levelText": "L4。",
+   "formula": "曝光=S/CPM×1000；点击=曝光×CTR；付费=点击×CVR；CAC=S/付费。",
+   "demo": "S=10000,CPM=40,CTR=3%,CVR=2%：250000曝光、7500点击、150付费、CAC≈66.67。",
+   "boundaries": "CTR与CVR分母不同；曝光非独立人数；归因窗口、自然流量、退款、无效流量另计。",
+   "visualization": "漏斗与单位成本。",
+   "related": [
+    "EM10",
+    "EM43",
+    "EM44"
+   ],
+   "entities": [
+    "paid-ads",
+    "platform",
+    "paid-audience"
+   ],
+   "sources": [],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": true
+  },
+  {
+   "id": "EM43",
+   "name": "投流回报与盈亏阈值",
+   "en": "ROAS and Acquisition Profitability",
+   "question": "ROAS大于1为何仍可能亏损？",
+   "theory": "M。",
+   "levels": [
+    "L4"
+   ],
+   "levelText": "L4。",
+   "formula": "ROAS=归因收入/广告支出；若广告前贡献率 g，贡献后结果=gR−S−新增固定成本；忽略固定成本时打平ROAS=1/g。",
+   "demo": "R=15000,S=10000,g=50%：ROAS=1.5，广告后贡献−2500；打平ROAS=2。",
+   "boundaries": "收入用同一归因窗口净额；g已扣退款或渠道费时不重复扣；ROAS不是ROI。",
+   "visualization": "ROAS与利润交叉。",
+   "related": [
+    "EM02",
+    "EM10",
+    "EM42",
+    "EM49"
+   ],
+   "entities": [
+    "paid-ads",
+    "ad-monetization",
+    "platform"
+   ],
+   "sources": [],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM44",
+   "name": "IAA广告变现",
+   "en": "In-app Advertising Revenue",
+   "question": "免费用户如何形成广告收入？",
+   "theory": "S16。",
+   "levels": [
+    "L4"
+   ],
+   "levelText": "L4。",
+   "formula": "R=可结算广告展示量×eCPM/1000；如从请求推算，展示量=请求量×匹配率×展示率（须同分母链）。",
+   "demo": "10000次可结算展示，eCPM=20：200元；若内容及服务增量成本150，贡献50。",
+   "boundaries": "eCPM口径与平台结算数据一致；预估收入不等于到账；不以观看时长直接乘eCPM。",
+   "visualization": "广告库存漏斗。",
+   "related": [
+    "EM31",
+    "EM42",
+    "EM45",
+    "EM47"
+   ],
+   "entities": [
+    "ad-monetization",
+    "free-audience",
+    "platform"
+   ],
+   "sources": [
+    "S16"
+   ],
+   "theoryEvidence": "T",
+   "demoEvidence": "H",
+   "interactive": true
+  },
+  {
+   "id": "EM45",
+   "name": "IAP充值、分账与主体收入",
+   "en": "In-app Purchase and Revenue Sharing",
+   "question": "观众付100元谁获得什么？",
+   "theory": "S15;既有案例。",
+   "levels": [
+    "X",
+    "L4"
+   ],
+   "levelText": "L4/X。",
+   "formula": "可分配额=付款−退款−约定渠道费；分配=可分配额×合同份额。",
+   "demo": "100元、渠道10、余90按40%/60%：平台36、内容方54；内容方相关变动成本35，则贡献19。",
+   "boundaries": "假设已满足收入确认条件；充值未消费可能为负债；平台份额非利润；实际合同分账顺序与总额净额不同。",
+   "visualization": "资金流图（演示金额）。",
+   "related": [
+    "EM14",
+    "EM24",
+    "EM41",
+    "EM47"
+   ],
+   "entities": [
+    "recharge",
+    "revenue-share",
+    "platform"
+   ],
+   "sources": [
+    "S15"
+   ],
+   "theoryEvidence": "T",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM46",
+   "name": "承制项目收付款与账期",
+   "en": "Project Cash Schedule",
+   "question": "承制报价有利润为什么还需要垫资？",
+   "theory": "S09,S15;M。",
+   "levels": [
+    "L3",
+    "L4"
+   ],
+   "levelText": "L3/L4。",
+   "formula": "B_t=初始现金+累计里程碑实收−累计实际支付；合同贡献=确认收入−相关变动成本。",
+   "demo": "合同100000，成本70000；月0收20000并付30000，月1付40000，月2收80000：增量累计现金−10000、−50000、30000；融资峰值50000。",
+   "boundaries": "假设初始资金0，无税及融资费；验收、坏账、预收款义务独立；收入确认不由现金流时点决定。",
+   "visualization": "里程碑现金流阶梯。",
+   "related": [
+    "EM14",
+    "EM15",
+    "EM39"
+   ],
+   "entities": [
+    "contractor",
+    "video-production",
+    "platform"
+   ],
+   "sources": [
+    "S09",
+    "S15"
+   ],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM47",
+   "name": "混合变现与用户价值",
+   "en": "Hybrid Monetization",
+   "question": "付费与广告怎样共同产生收入？",
+   "theory": "S16;M。",
+   "levels": [
+    "L4"
+   ],
+   "levelText": "L4。",
+   "formula": "R=付费用户×净确认ARPPU+有效广告展示×eCPM/1000；贡献=R−明确变动成本。",
+   "demo": "1000用户中50人付费，净ARPPU=40，另有20000有效展示、eCPM=15：收入2300；变动成本1500则贡献800。",
+   "boundaries": "展示可来自付费或免费用户但不能重复计数；付费去广告可能改变库存；跨主体收入须分开。",
+   "visualization": "收入结构与贡献条形。",
+   "related": [
+    "EM11",
+    "EM44",
+    "EM45",
+    "EM49"
+   ],
+   "entities": [
+    "paid-audience",
+    "ad-monetization",
+    "platform"
+   ],
+   "sources": [
+    "S16"
+   ],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM48",
+   "name": "内容项目组合与风险",
+   "en": "Content Portfolio Economics",
+   "question": "少数成功作品能否覆盖失败作品？",
+   "theory": "M。",
+   "levels": [
+    "X",
+    "L4"
+   ],
+   "levelText": "L4/X。",
+   "formula": "组合结果=Σ项目结果；期望=ΣE[P_i]；风险依赖相关性。",
+   "demo": "10部中2部各贡献净额80000、8部各亏15000：组合40000；若仅1部成功、9部亏：−55000。",
+   "boundaries": "每部结果已扣其制作和投流，未扣共同固定成本；成功数量为情景不是概率；不能假设项目独立。",
+   "visualization": "组合分布与情景对照。",
+   "related": [
+    "EM17",
+    "EM27",
+    "EM28",
+    "EM49"
+   ],
+   "entities": [
+    "ai-anime-drama",
+    "live-action-drama",
+    "platform"
+   ],
+   "sources": [],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": false
+  },
+  {
+   "id": "EM49",
+   "name": "单部短剧端到端经营模型",
+   "en": "End-to-end Title Economics",
+   "question": "上游降价是否足以改善全局盈利？",
+   "theory": "M。",
+   "levels": [
+    "X",
+    "L0",
+    "L1",
+    "L2",
+    "L3",
+    "L4"
+   ],
+   "levelText": "L0–L4/X。",
+   "formula": "内容方净确认收入 R；制作Cprod；广告Cad；其他变动Cvar；归属固定F；简化经营结果=R−Cprod−Cad−Cvar−F（各项互斥）。",
+   "demo": "R=90000,Cprod=20000（含生成800）,Cad=50000,Cvar=5000,F=10000：结果5000；生成费降50%节省400→5400；投流费降10%节省5000→10000，假设收入不变。",
+   "boundaries": "制作成本分类需注明；降低投流可能减少收入，模型降价可能影响质量；这里只是控制变量情景而非经营预测。",
+   "visualization": "端到端利润桥与敏感性。",
+   "related": [
+    "EM26",
+    "EM38",
+    "EM39",
+    "EM43",
+    "EM47",
+    "EM48"
+   ],
+   "entities": [
+    "video-production",
+    "video-gen",
+    "platform"
+   ],
+   "sources": [],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": true
+  },
+  {
+   "id": "EM50",
+   "name": "积分预收、消耗与履约",
+   "en": "Credits Prepayment and Fulfilment",
+   "question": "充值很多为什么不代表已经盈利？",
+   "theory": "S15;M。",
+   "levels": [
+    "X",
+    "L2"
+   ],
+   "levelText": "L2/X。",
+   "formula": "简化余额 L_end=L_start+新增预收−已履约确认收入−退款；单位消耗收入与上游增量成本分别核算。",
+   "demo": "客户预付1000，消费对应履约收入400，上游成本250，无退款：剩余预收义务600，已履约贡献150，收款1000。",
+   "boundaries": "积分兑换率、税、主责人/代理人、过期与未行权金额按合同及会计准则；余额不是自由利润，不假设可任意扣留。",
+   "visualization": "预收-履约-成本瀑布。",
+   "related": [
+    "EM02",
+    "EM14",
+    "EM32",
+    "EM45"
+   ],
+   "entities": [
+    "credit-resale",
+    "model-token",
+    "ai-studio"
+   ],
+   "sources": [
+    "S15"
+   ],
+   "theoryEvidence": "M",
+   "demoEvidence": "H",
+   "interactive": false
+  }
+ ],
+ "sources": [
+  {
+   "id": "S01",
+   "name": "OpenStax Managerial Accounting §3.1 Contribution Margin",
+   "kind": "theory",
+   "url": "https://openstax.org/books/principles-managerial-accounting/pages/3-1-explain-contribution-margin-and-calculate-contribution-margin-per-unit-contribution-margin-ratio-and-total-contribution-margin"
+  },
+  {
+   "id": "S02",
+   "name": "OpenStax §3.2 Break-even",
+   "kind": "theory",
+   "url": "https://openstax.org/books/principles-managerial-accounting/pages/3-2-calculate-a-break-even-point-in-units-and-dollars"
+  },
+  {
+   "id": "S03",
+   "name": "OpenStax §3.5 Margin of Safety and Operating Leverage",
+   "kind": "theory",
+   "url": "https://openstax.org/books/principles-managerial-accounting/pages/3-5-calculate-and-interpret-a-companys-margin-of-safety-and-operating-leverage"
+  },
+  {
+   "id": "S04",
+   "name": "OpenStax §10.1 Relevant Information",
+   "kind": "theory",
+   "url": "https://openstax.org/books/principles-managerial-accounting/pages/10-1-identify-relevant-information-for-decision-making"
+  },
+  {
+   "id": "S05",
+   "name": "OpenStax §10.3 Make or Buy",
+   "kind": "theory",
+   "url": "https://openstax.org/books/principles-managerial-accounting/pages/10-3-evaluate-and-determine-whether-to-make-or-buy-a-component"
+  },
+  {
+   "id": "S06",
+   "name": "OpenStax §10.6 Constrained Resources",
+   "kind": "theory",
+   "url": "https://openstax.org/books/principles-managerial-accounting/pages/10-6-evaluate-and-determine-how-to-make-decisions-when-resources-are-constrained"
+  },
+  {
+   "id": "S07",
+   "name": "Stripe SaaS metrics",
+   "kind": "theory",
+   "url": "https://stripe.com/resources/more/essential-saas-metrics"
+  },
+  {
+   "id": "S08",
+   "name": "Stripe Net revenue retention",
+   "kind": "theory",
+   "url": "https://stripe.com/resources/more/net-revenue-retention"
+  },
+  {
+   "id": "S09",
+   "name": "OpenStax Finance §19.1 Working Capital",
+   "kind": "theory",
+   "url": "https://openstax.org/books/principles-finance/pages/19-1-what-is-working-capital"
+  },
+  {
+   "id": "S10",
+   "name": "OpenStax Finance Ch19 Summary",
+   "kind": "theory",
+   "url": "https://openstax.org/books/principles-finance/pages/19-summary"
+  },
+  {
+   "id": "S11",
+   "name": "OpenStax Finance Ch16 Summary",
+   "kind": "theory",
+   "url": "https://openstax.org/books/principles-finance/pages/16-summary"
+  },
+  {
+   "id": "S12",
+   "name": "OpenStax Finance §16.2 NPV",
+   "kind": "theory",
+   "url": "https://openstax.org/books/principles-finance/pages/16-2-net-present-value-npv-method"
+  },
+  {
+   "id": "S13",
+   "name": "Little’s Law as Viewed on Its 50th Anniversary, reprint",
+   "kind": "theory",
+   "url": "https://projectproduction.org/journal/reprint-littles-law-as-viewed-on-its-50th-anniversary/"
+  },
+  {
+   "id": "S14",
+   "name": "Google Cloud GPU pricing (计费机制参考)",
+   "kind": "theory",
+   "url": "https://cloud.google.com/products/compute/gpus-pricing"
+  },
+  {
+   "id": "S15",
+   "name": "IFRS 15 Revenue from Contracts with Customers",
+   "kind": "theory",
+   "url": "https://www.ifrs.org/issued-standards/list-of-standards/ifrs-15-revenue-from-contracts-with-customers/"
+  },
+  {
+   "id": "S16",
+   "name": "Google AdMob eCPM",
+   "kind": "theory",
+   "url": "https://support.google.com/admob/answer/15337570?hl=en"
+  }
+ ]
+}
