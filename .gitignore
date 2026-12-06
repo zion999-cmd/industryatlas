@@ -1,0 +1,23 @@
+node_modules/
+dist/
+dist-ssr/
+build/
+coverage/
+playwright-report/
+test-results/
+blob-report/
+.playwright/
+
+# local env / secrets — never commit credentials
+.env
+.env.*
+!.env.example
+*.local
+
+# local artifacts
+.DS_Store
+*.log
+npm-debug.log*
+.vite/
+*.tsbuildinfo
+docs/screenshots/local-*
