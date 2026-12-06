@@ -1,0 +1,114 @@
+import { expect, test } from '@playwright/test'
+
+test.describe('Industry Atlas 认知地图', () => {
+  test('首屏可见完整产业结构，无控制台错误', async ({ page }) => {
+    const errors: string[] = []
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text())
+    })
+    await page.goto('/')
+    await expect(page.getByRole('heading', { name: 'Industry Atlas' })).toBeVisible()
+
+    // 9 个观察视角
+    for (const view of [
+      'structure',
+      'lifecycle',
+      'tech',
+      'actors',
+      'business',
+      'money',
+      'value',
+      'risk',
+      'economics',
+    ]) {
+      await expect(page.getByTestId(`view-${view}`)).toBeVisible()
+    }
+
+    // 产业结构的骨架节点
+    for (const id of ['gpu-cluster', 'video-gen', 'video-production', 'platform', 'paid-audience']) {
+      await expect(page.locator(`[data-node-id="${id}"]`)).toBeVisible()
+    }
+    await expect(page.getByText('本视角怎么读')).toBeVisible()
+    expect(errors).toEqual([])
+  })
+
+  test('点击节点获得档案，可沿关系连续探索并返回', async ({ page }) => {
+    await page.goto('/')
+    await page.locator('[data-node-id="video-gen"]').click()
+
+    const dossier = page.getByTestId('dossier')
+    await expect(dossier).toContainText('视频生成')
+    await expect(dossier).toContainText('AI 短剧最贵')
+
+    const relations = dossier.getByTestId('relation-row')
+    expect(await relations.count()).toBeGreaterThan(3)
+
+    // 沿关系跳转
+    const firstRelation = relations.first()
+    const targetName = await firstRelation.locator('.r-target').innerText()
+    await firstRelation.click()
+    await expect(dossier.locator('.dossier-head h3')).toHaveText(targetName)
+
+    // 探索历史 + 返回
+    const trailChips = page.locator('.trail-chip')
+    expect(await trailChips.count()).toBeGreaterThanOrEqual(2)
+    await page.getByTestId('trail-back').click()
+    await expect(dossier.locator('.dossier-head h3')).toHaveText('视频生成')
+  })
+
+  test('切换视角不丢失当前探索对象', async ({ page }) => {
+    await page.goto('/')
+    await page.locator('[data-node-id="video-production"]').click()
+    await expect(page.getByTestId('dossier')).toContainText('视频生成')
+
+    await page.getByTestId('view-money').click()
+    await expect(page.getByText('资金流向', { exact: false }).first()).toBeVisible()
+    // 档案仍然保留刚才的节点
+    await expect(page.getByTestId('dossier')).toContainText('视频生成')
+    await expect(page.getByText('已保留当前探索对象')).toBeVisible()
+  })
+
+  test('认知路径逐步推进', async ({ page }) => {
+    await page.goto('/')
+    await page.getByTestId('path-how-a-drama-is-born').click()
+    await expect(page.getByText('认知路径')).toBeVisible()
+    await expect(page.locator('.ps-index')).toHaveText('1/8')
+    await page.getByTestId('path-next').click()
+    await expect(page.locator('.ps-index')).toHaveText('2/8')
+    await expect(page.locator('.ps-q')).toContainText('剧本')
+    await page.getByTestId('path-next').click()
+    await expect(page.locator('.ps-index')).toHaveText('3/8')
+  })
+
+  test('经济模型可实际计算并可调参', async ({ page }) => {
+    await page.goto('/')
+    await page.getByTestId('open-economics').click()
+    await expect(page.getByTestId('economics-drawer')).toBeVisible()
+
+    const shotCost = page.getByTestId('out-shot-cost-effectiveShotCost')
+    await expect(shotCost).toBeVisible()
+    const before = await shotCost.innerText()
+
+    const priceInput = page.getByTestId('calc-shot-cost').getByLabel('单次生成价格数值')
+    await priceInput.fill('30')
+    await expect(shotCost).not.toHaveText(before)
+
+    // 9.9 直接销售默认参数下应为亏损
+    await expect(page.getByTestId('out-toolkit-direct-unitContribution')).toContainText('-')
+    // 投流漏斗有曝光与付费用户
+    await expect(page.getByTestId('out-ad-funnel-payers')).not.toHaveText('0')
+  })
+
+  test('无模型服务时 Copilot 用本地规则联动地图', async ({ page }) => {
+    await page.goto('/')
+    await page.getByTestId('tab-copilot').click()
+    await page.getByTestId('copilot-input').fill('9.9 元工具包怎么赚钱？')
+    await page.getByTestId('copilot-send').click()
+
+    await expect(page.getByText('本地规则回答').first()).toBeVisible({ timeout: 10_000 })
+    await expect(page.locator('.ps-index')).toBeVisible()
+    // Copilot 联动地图后仍停留在对话页，切回档案确认地图状态确实变了
+    await page.getByTestId('tab-dossier').click()
+    await expect(page.getByTestId('dossier')).toContainText('9.9 元工具包的后端链路')
+  })
+})
