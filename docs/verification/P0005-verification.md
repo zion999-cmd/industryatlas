@@ -95,4 +95,21 @@ npm run build        → ✓
 
 ## 10. 新克隆验证
 
-（见交付报告；在全新目录 clone 最终提交后执行完整链路。）
+在全新目录 clone `feat/p0005-economic-models`（`d042fac`）后执行：
+
+```
+npm ci                → ok
+npx tsc --noEmit      → 0 error
+npx vitest run        → 190 passed
+npx playwright test   → 74 passed
+npm run validate      → 445 实体 / 858 关系 / 13 视角 / 50 EM / 16 来源 / 7 路径 / 0 error
+npm run build         → ✓
+```
+
+三份知识底稿 SHA-256 与文首一致。
+
+## 11. 构建产物与凭证
+
+- `dist/` 扫描 `sk-[A-Za-z0-9]{12,}`、`ATLAS_API_KEY=`、`apiKey=`：无匹配；
+- `.env` 仍被 gitignore；
+- 未提交任何真实凭证。
