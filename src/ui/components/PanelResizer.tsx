@@ -37,16 +37,33 @@ export function PanelResizer({ width, workbenchRef, onChange, onCommit }: Props)
     [onCommit],
   )
 
+  // 兜底：拖拽可能在窗口外、切换 App 或丢失 pointer capture 时结束。
+  // 只在元素上监听 pointerup 会漏掉这些情况，导致 body 一直保留 resizing-panel
+  // （光标卡在 col-resize，地图/面板被 pointer-events: none 挡住无法点击）。
+  const finishRef = useRef(finish)
+  finishRef.current = finish
   useEffect(() => {
     if (!dragging) return
+    const end = () => finishRef.current()
     const cancel = () => {
+      const current = drag.current
+      if (!current) return
       drag.current = null
       setDragging(false)
       document.body.classList.remove('resizing-panel')
+      onCommit(current.lastWidth)
     }
+    window.addEventListener('pointerup', end, true)
+    window.addEventListener('pointercancel', end, true)
     window.addEventListener('blur', cancel)
-    return () => window.removeEventListener('blur', cancel)
-  }, [dragging])
+    document.addEventListener('visibilitychange', cancel)
+    return () => {
+      window.removeEventListener('pointerup', end, true)
+      window.removeEventListener('pointercancel', end, true)
+      window.removeEventListener('blur', cancel)
+      document.removeEventListener('visibilitychange', cancel)
+    }
+  }, [dragging, onCommit])
 
   useEffect(() => () => document.body.classList.remove('resizing-panel'), [])
 

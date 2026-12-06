@@ -38,7 +38,7 @@
 
 - 类型全量通过（`tsc --noEmit`）。
 - 知识数据校验：无重复 id、无悬空引用、无关系统型错误、无孤岛、无空视角、无断裂路径、无占位文本、计算器默认参数可算。
-- 单元测试 135 项、端到端测试 56 项全绿（详见 `docs/verification/`）。
+- 单元测试 135 项、端到端测试 58 项全绿（详见 `docs/verification/`）。
 - 生产构建 + 静态服务 smoke 通过，控制台无错误。
 
 ## P0001 定点整改（已合并到本分支）
@@ -110,7 +110,8 @@
 - 宽度约束：最小 280px、最大工作区 60%，并为中央地图保留至少 320px；窗口缩小时自动重新约束。
 - 知识档案与 Copilot 共用宽度；切换 Tab、语言、观察视角、刷新后均保持（`localStorage.industry-atlas.right-panel-width`）。
 - 拖动期间锁定文本选择与地图指针事件，不触发地图自动居中/缩放；悬停与拖动有高亮反馈，光标 `col-resize`。
-- 原生 Pointer Events + CSS 实现，无新依赖；新增 5 项单测 + 4 项 E2E。
+- 原生 Pointer Events + CSS 实现，无新依赖；新增 5 项单测 + 6 项 E2E。
+- 拖动以窗口级 pointerup/pointercancel/blur/visibilitychange 收尾，窗口外松手或切后台不会残留拖动状态。
 
 ## P0004 产业层级完整探索（2026-12-06）
 

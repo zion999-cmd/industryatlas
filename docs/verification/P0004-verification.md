@@ -95,11 +95,13 @@ npm run build        → ✓
 新增测试：
 
 - `tests/unit/panel-width.test.ts`（5 项）：默认值、最小/最大、60%、地图 320px、窄窗优先最小宽度。
-- `tests/e2e/panel-resize.spec.ts`（4 项）：拖动/自适应/视口不变；上下限与双击；刷新/Tab/语言保持；窗口缩小。
+- `tests/e2e/panel-resize.spec.ts`（6 项）：拖动/自适应/视口不变；上下限与双击；刷新/Tab/语言保持；窗口缩小；拖拽在窗口外结束不残留 `resizing-panel`；只点击分隔条不残留拖动状态。
 
 截图：`docs/screenshots/p0004-07-panel-resized.png`。
 
-复测：`tsc` 0 error；`vitest` 135 passed；`playwright` 56 passed；`build` ✓。
+拖动状态兜底：窗口级 `pointerup`/`pointercancel` 捕获、`blur` 与 `visibilitychange` 都会结束拖动并移除 `body.resizing-panel`，避免光标卡在 `col-resize`、地图/面板被 `pointer-events: none` 挡住。
+
+复测：`tsc` 0 error；`vitest` 135 passed；`playwright` 58 passed；`build` ✓。
 
 ## 7. 新克隆验证
 
