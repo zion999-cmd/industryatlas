@@ -33,6 +33,20 @@ function replyFor(question, system = '') {
       ops: [{ op: 'expand_neighbors', nodeId: 'workflow', depth: 2 }],
     }
   }
+  if (question.includes('展开工序')) {
+    return {
+      reply: '在流程视角里展开「视频生成」的邻居，看它的上下游。',
+      ops: [{ op: 'expand_neighbors', nodeId: 'video-production', depth: 2 }],
+    }
+  }
+  if (question.includes('高亮远处')) {
+    return {
+      reply: '在展开邻居的同时高亮三个视角外节点。',
+      ops: [
+        { op: 'highlight_nodes', nodeIds: ['case-99-funnel', 'free-audience', 'paid-audience'], label: '远处节点' },
+      ],
+    }
+  }
   if (question.includes('高亮视角外')) {
     return {
       reply: '高亮三个观众与广告主节点，其中广告主不在产业链结构视角里。',

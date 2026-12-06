@@ -136,9 +136,9 @@ describe('探索状态', () => {
 describe('经济模型计算', () => {
   it('有效镜头成本按可用率与重试计算', () => {
     const calc = domain.calculators.find((c) => c.id === 'shot-cost')!
-    const values = { ...defaultValues(calc), pricePerGen: 3, usableRate: 20, retry: 1, laborCost: 4 }
+    const values = { ...defaultValues(calc), pricePerGen: 3, usableRate: 20, retryCycles: 1, laborCost: 4 }
     const out = runCalculator(calc, values)
-    // (3 * 2) / 0.2 + 4 = 34
+    // 额外 1 轮 → 2 / 0.2 = 10 次尝试 × 3 元 + 4 = 34
     expect(out.effectiveShotCost).toBeCloseTo(34, 5)
     expect(out.wasteRatio).toBeCloseTo(80, 5)
     expect(out.costPerMinute).toBeCloseTo((34 / 5) * 60, 5)

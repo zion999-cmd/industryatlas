@@ -250,7 +250,7 @@ export interface CalculatorOutput {
   label: string
   unit?: string
   /** 展示格式：money / percent / number / shots */
-  format?: 'money' | 'percent' | 'number' | 'ratio' | 'shots'
+  format?: 'money' | 'percent' | 'percent2' | 'number' | 'ratio' | 'shots' | 'breakeven'
   hint?: string
 }
 

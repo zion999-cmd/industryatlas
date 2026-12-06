@@ -16,7 +16,7 @@ import type { AtlasIndex } from '../../core/atlas'
 import { entityName, neighborClosure } from '../../core/atlas'
 import type { AtlasAction, AtlasState, ZoomTier } from '../../core/state'
 import type { EntityId } from '../../core/types'
-import { buildMapModel } from './mapModel'
+import { buildMapModel, pipelineOrder } from './mapModel'
 import type { ViewDef } from '../../core/types'
 import { AtlasNode, GroupBox, type AtlasFlowNode, type GroupFlowNode } from './AtlasNode'
 
@@ -145,11 +145,9 @@ function MapInner({ atlas, view, state, dispatch, onOpenDossier }: Props) {
       height: strong ? 14 : 10,
     })
 
-    // 生产流程视角：按顺序补一条主线，让「左到右」的推进关系可见
+    // 生产流程视角：只在视角内的工序之间补主线；临时展开的非工序节点不能插进流水线
     if (view.layout === 'pipeline') {
-      const ordered = [...layout.nodeIds].sort(
-        (a, b) => (atlas.entityById.get(a)?.flowOrder ?? 999) - (atlas.entityById.get(b)?.flowOrder ?? 999),
-      )
+      const ordered = pipelineOrder(atlas, layout.baseIds)
       for (let i = 0; i < ordered.length - 1; i += 1) {
         result.push({
           id: `pipeline-${i}`,

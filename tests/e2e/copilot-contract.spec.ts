@@ -100,6 +100,36 @@ test('expand_neighbors 真的把邻居节点和连线画到地图上', async ({ 
   expect(await page.locator('.react-flow__edge[data-id*="task-queue"]').count()).toBeGreaterThan(0)
 })
 
+test('展开占满额度时，高亮的视角外节点仍然可见', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('view-structure').click()
+  await page.getByTestId('tab-copilot').click()
+  await page.getByTestId('copilot-input').fill('展开邻居看看')
+  await page.getByTestId('copilot-send').click()
+  await expect(page.locator('.op-badge', { hasText: '展开「工作流」' })).toBeVisible({ timeout: 15_000 })
+
+  await page.getByTestId('copilot-input').fill('高亮远处的节点')
+  await page.getByTestId('copilot-send').click()
+  await expect(page.locator('.op-badge', { hasText: '高亮 3 个节点' }).last()).toBeVisible({ timeout: 15_000 })
+
+  for (const id of ['case-99-funnel', 'free-audience', 'paid-audience']) {
+    await expect(page.locator(`[data-node-id="${id}"]`)).toBeVisible()
+  }
+})
+
+test('生产流程主线不会被临时展开的非工序节点污染', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('view-lifecycle').click()
+  await page.getByTestId('tab-copilot').click()
+  await page.getByTestId('copilot-input').fill('展开工序看看')
+  await page.getByTestId('copilot-send').click()
+  await expect(page.locator('.op-badge', { hasText: '展开「视频生成」' })).toBeVisible({ timeout: 15_000 })
+
+  // 视角内 32 道工序 → 31 条主线边；临时节点不得插入
+  await expect(page.locator('.react-flow__edge[data-id^="pipeline-"]').first()).toBeVisible()
+  expect(await page.locator('.react-flow__edge[data-id^="pipeline-"]').count()).toBe(31)
+})
+
 test('highlight_nodes 能处理当前视角之外的合法节点', async ({ page }) => {
   await page.goto('/')
   await page.getByTestId('view-structure').click()

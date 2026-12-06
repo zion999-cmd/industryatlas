@@ -87,14 +87,23 @@ test.describe('Industry Atlas 认知地图', () => {
 
     const shotCost = page.getByTestId('out-shot-cost-effectiveShotCost')
     await expect(shotCost).toBeVisible()
+    // 底稿口径：2 元/次、25% 可用率、无其他成本 → 8 元/条
+    await expect(shotCost).toContainText('8')
     const before = await shotCost.innerText()
 
     const priceInput = page.getByTestId('calc-shot-cost').getByLabel('单次生成价格数值')
     await priceInput.fill('30')
     await expect(shotCost).not.toHaveText(before)
 
-    // 9.9 直接销售默认参数下应为亏损
+    // 9.9 直接销售：含获客后单位贡献为负 → 实际平衡销量不可实现
     await expect(page.getByTestId('out-toolkit-direct-unitContribution')).toContainText('-')
+    await expect(page.getByTestId('out-toolkit-direct-breakEvenSales')).toContainText('无法通过增加销量实现')
+    await expect(page.getByTestId('out-toolkit-direct-theoreticalBreakEvenSales')).not.toHaveText('无法通过增加销量实现')
+
+    // 前端后端底稿案例：-52,550 与 40.03%
+    await expect(page.getByTestId('out-frontend-backend-afterFixed')).toContainText('52,550')
+    await expect(page.getByTestId('out-frontend-backend-requiredConvertRate')).toContainText('40.03%')
+
     // 投流漏斗有曝光与付费用户
     await expect(page.getByTestId('out-ad-funnel-payers')).not.toHaveText('0')
   })

@@ -55,23 +55,27 @@ export function buildMapModel(atlas: AtlasIndex, view: ViewDef, state: AtlasStat
     wanted.push(id)
   }
 
-  // 展开的邻居（按深度）
+  // 优先级：当前选中 → 当前路径步骤（含前后一步）→ 高亮 → 展开的根 → 展开出的邻居。
+  // 邻居展开不能把「用户正在看的节点」挤出额度。
+  want(state.selectedId)
+  if (state.pathId) {
+    const path = atlas.pathById.get(state.pathId)
+    if (path) {
+      const index = state.pathStepIndex
+      want(path.steps[index]?.nodeId)
+      want(path.steps[index - 1]?.nodeId)
+      want(path.steps[index + 1]?.nodeId)
+    }
+  }
+  state.highlightIds.forEach(want)
+
   const roots = Object.keys(state.expandedDepth)
-  // 展开的根节点本身也可能不在当前视角里，必须先保证它可见
   roots.forEach(want)
   if (roots.length > 0) {
     const maxDepth = Math.max(...Object.values(state.expandedDepth))
     neighborClosure(atlas, roots, maxDepth, EXTRA_LIMIT + 8).forEach((id) => {
       if (!roots.includes(id)) want(id)
     })
-  }
-
-  // 高亮 / 选中 / 路径步骤不在视角内时，也要能看见
-  state.highlightIds.forEach(want)
-  want(state.selectedId)
-  if (state.pathId) {
-    const path = atlas.pathById.get(state.pathId)
-    if (path) want(path.steps[state.pathStepIndex]?.nodeId)
   }
 
   const placed: MapNodePlacement[] = base.nodes.map((n) => ({ ...n }))
@@ -162,6 +166,20 @@ export function buildMapModel(atlas: AtlasIndex, view: ViewDef, state: AtlasStat
     height: base.height,
     hasExtras: extras.length > 0,
   }
+}
+
+/**
+ * 生产流程的推进顺序：只包含「视角内且有 flowOrder」的工序节点。
+ * 临时展开的非工序节点不会插进流水线，避免出现 1 → 2 → 临时节点 → 3 的错误主线。
+ */
+export function pipelineOrder(atlas: AtlasIndex, ids: EntityId[]): EntityId[] {
+  return ids
+    .filter((id) => atlas.entityById.get(id)?.flowOrder !== undefined)
+    .sort(
+      (a, b) =>
+        (atlas.entityById.get(a)?.flowOrder ?? Number.MAX_SAFE_INTEGER) -
+        (atlas.entityById.get(b)?.flowOrder ?? Number.MAX_SAFE_INTEGER),
+    )
 }
 
 export { cachedViewNodeIds }

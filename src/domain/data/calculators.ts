@@ -13,35 +13,57 @@ export const calculators: CalculatorDef[] = [
     question: '一秒钟「能用的画面」到底花了多少钱？',
     certainty: 'assumption',
     params: [
-      { key: 'pricePerGen', label: '单次生成价格', unit: '元/条', defaultValue: 3, min: 0, step: 0.1, hint: '模型报价，按生成一条计' },
-      { key: 'secondsPerGen', label: '每条时长', unit: '秒', defaultValue: 5, min: 1, step: 1 },
-      { key: 'usableRate', label: '可用率', unit: '%', defaultValue: 20, min: 1, max: 100, step: 1, hint: '生成 100 条里能用几条' },
-      { key: 'retry', label: '平均重试次数', unit: '次', defaultValue: 1, min: 0, step: 0.1, hint: '为了这条可用镜头额外重跑几轮' },
-      { key: 'laborCost', label: '人工筛选与修图成本', unit: '元/可用镜头', defaultValue: 4, min: 0, step: 1, hint: '人挑片、修补的时间折算' },
+      { key: 'pricePerGen', label: '单次生成价格', unit: '元/条', defaultValue: 2, min: 0, step: 0.1, hint: '模型报价，按生成一条计' },
+      { key: 'secondsPerGen', label: '每条时长', unit: '秒', defaultValue: 5, min: 0.1, step: 1 },
+      {
+        key: 'usableRate',
+        label: '可用率（含随机废片）',
+        unit: '%',
+        defaultValue: 25,
+        min: 0.1,
+        max: 100,
+        step: 1,
+        hint: '生成 100 条里能用几条；已包含随机失败与废片',
+      },
+      {
+        key: 'retryCycles',
+        label: '改需求/调参后的额外重跑轮次',
+        unit: '轮',
+        defaultValue: 0,
+        min: 0,
+        step: 0.1,
+        hint: '只统计“换了参数或需求后重新跑一轮”，不含可用率已覆盖的随机失败，避免重复计算',
+      },
+      { key: 'laborCost', label: '人工筛选与后处理', unit: '元/可用镜头', defaultValue: 0, min: 0, step: 1, hint: '底稿基础案例先按 0 计，实际项目应补上' },
     ],
     outputs: [
       { key: 'effectiveShotCost', label: '有效镜头成本', unit: '元/条', format: 'money' },
+      { key: 'attemptsPerUsable', label: '每条可用镜头平均生成次数', unit: '次', format: 'number' },
       { key: 'costPerUsableSecond', label: '可用画面单价', unit: '元/秒', format: 'money' },
       { key: 'wasteRatio', label: '废片占比', unit: '%', format: 'percent' },
       { key: 'costPerMinute', label: '每分钟成片成本', unit: '元/分钟', format: 'money' },
     ],
     compute: (v) => {
-      const usable = Math.max(pct(v.usableRate), 0.01)
-      const attempts = 1 + Math.max(v.retry, 0)
-      const costPerUsable = (v.pricePerGen * attempts) / usable + v.laborCost
+      // 口径：可用率已经包含“随机废片/失败”，额外重跑只用于改需求或调参的轮次，
+      // 因此平均尝试次数 = (1 / 可用率) × (1 + 额外轮次)，不再另加一次重试。
+      const usable = Math.min(Math.max(pct(v.usableRate), 0.001), 1)
+      const cycles = 1 + Math.max(v.retryCycles, 0)
+      const attemptsPerUsable = cycles / usable
+      const costPerUsable = v.pricePerGen * attemptsPerUsable + Math.max(v.laborCost, 0)
       const secondsPerShot = Math.max(v.secondsPerGen, 0.1)
       const costPerSecond = costPerUsable / secondsPerShot
       return {
         effectiveShotCost: costPerUsable,
+        attemptsPerUsable,
         costPerUsableSecond: costPerSecond,
         wasteRatio: (1 - usable) * 100,
         costPerMinute: costPerSecond * 60,
       }
     },
     notes: [
-      '底稿案例：每次生成 2 元、100 个有效镜头、可用率 25% → 预计 400 次尝试、800 元，平均 8 元/条；可用率 50% 时平均 4 元/条。',
-      '低单价的模型常常可用率更低，实际成本反而更高。',
-      '人工筛选成本必须计入，否则会低估真实成本。',
+      '底稿案例：2 元/次、可用率 25%、无其他成本 → 平均 4 次尝试、8 元/有效镜头；可用率 50% → 2 次、4 元。',
+      '可用率与“额外重跑轮次”是两件事：前者是随机废片，后者是改需求/调参，重复计入会高估成本。',
+      '人工筛选与后处理默认按 0 展示底稿口径，真实项目应补上这部分成本。',
       '「废片率 70%–80%」属于待核实参数，只能作为假设调整，不是行业事实。',
     ],
   },
@@ -52,37 +74,42 @@ export const calculators: CalculatorDef[] = [
     certainty: 'case_parameter',
     params: [
       { key: 'price', label: '售价', unit: '元', defaultValue: 9.9, min: 0, step: 0.1 },
-      { key: 'cac', label: '获客成本', unit: '元/单', defaultValue: 30, min: 0, step: 1, hint: '广告花费 / 成交单数' },
+      { key: 'cac', label: '获客成本', unit: '元/单', defaultValue: 30, min: 0, step: 1, hint: '广告花费 / 成交单数；会计入单位贡献' },
       { key: 'deliveryCost', label: '交付成本', unit: '元/单', defaultValue: 0.5, min: 0, step: 0.1 },
       { key: 'paymentFee', label: '支付与渠道费', unit: '%', defaultValue: 1, min: 0, max: 20, step: 0.1 },
       { key: 'refundRate', label: '退款率', unit: '%', defaultValue: 8, min: 0, max: 100, step: 1 },
-      { key: 'volume', label: '月销量', unit: '单', defaultValue: 500, min: 0, step: 10 },
+      { key: 'volume', label: '销量', unit: '单', defaultValue: 500, min: 0, step: 10 },
       { key: 'fixedCost', label: '开发与固定投入', unit: '元', defaultValue: 5000, min: 0, step: 500, hint: '底稿案例：假设开发成本 5,000 元' },
     ],
     outputs: [
-      { key: 'unitContribution', label: '单笔贡献利润', unit: '元', format: 'money' },
-      { key: 'marginRate', label: '单笔利润率', unit: '%', format: 'percent' },
-      { key: 'breakEvenSales', label: '覆盖固定投入所需销量', unit: '单', format: 'number' },
+      { key: 'unitContribution', label: '单笔贡献利润（含获客）', unit: '元', format: 'money' },
+      { key: 'breakEvenSales', label: '实际盈亏平衡销量（含获客）', unit: '单', format: 'breakeven' },
+      { key: 'theoreticalBreakEvenSales', label: '理论下限销量（不计获客）', unit: '单', format: 'breakeven' },
       { key: 'monthlyProfit', label: '扣除固定投入后', unit: '元', format: 'money' },
+      { key: 'marginRate', label: '单笔贡献率', unit: '%', format: 'percent' },
       { key: 'breakEvenCac', label: '可承受最高获客成本', unit: '元', format: 'money' },
     ],
     compute: (v) => {
-      const net = v.price * (1 - pct(v.refundRate)) * (1 - pct(v.paymentFee))
-      const unit = net - v.deliveryCost - v.cac
+      const gross = v.price * (1 - pct(v.refundRate)) * (1 - pct(v.paymentFee))
+      const unitNoCac = gross - v.deliveryCost
+      const unit = unitNoCac - v.cac
+      const fixed = Math.max(v.fixedCost, 0)
       return {
         unitContribution: unit,
+        // 实际盈亏平衡必须使用扣除 CAC 后的单位贡献；非正时无法靠销量覆盖
+        breakEvenSales: unit > 0 ? fixed / unit : Number.POSITIVE_INFINITY,
+        // 单独命名的理论下限，避免与实际平衡销量混用
+        theoreticalBreakEvenSales: unitNoCac > 0 ? fixed / unitNoCac : Number.POSITIVE_INFINITY,
+        monthlyProfit: unit * Math.max(v.volume, 0) - fixed,
         marginRate: v.price > 0 ? (unit / v.price) * 100 : 0,
-        // 先用「售价 − 交付成本」覆盖固定投入的销量（不含获客成本时的理论下限）
-        breakEvenSales: net - v.deliveryCost > 0 ? Math.ceil(v.fixedCost / (net - v.deliveryCost)) : Number.POSITIVE_INFINITY,
-        monthlyProfit: (net - v.deliveryCost) * v.volume - v.fixedCost - v.cac * v.volume,
-        breakEvenCac: net - v.deliveryCost,
+        breakEvenCac: unitNoCac,
       }
     },
     notes: [
-      '底稿案例：500 份 × 9.9 元 = 4,950 元流水；若开发成本 5,000 元，仅靠这批销量连开发成本都不够。',
-      '不考虑任何变动成本时，覆盖 5,000 元需至少 506 份（4,950 元只是偏乐观的理论下限）。',
-      '要打平，获客成本必须低于「售价 − 退款 − 渠道费 − 交付成本」；单笔贡献为负时，规模越大亏得越多。',
-      '低价不一定等于亏损引流：关键看单笔贡献与后端是否有真实证据。',
+      '实际盈亏平衡销量 = 固定投入 /（售价 − 退款 − 渠道费 − 交付成本 − 获客成本）；分母 ≤ 0 时销量再大也无法打平。',
+      '「理论下限销量」是单独命名的参考值，不计获客成本，不能当作现实中的盈亏平衡。',
+      '底稿案例：500 × 9.9 = 4,950 元；开发成本 5,000 元时，不计任何变动成本也需 506 份才能覆盖。',
+      '低价不一定等于亏损引流：关键看含获客后的单位贡献是否为正当。',
     ],
   },
   {
@@ -95,43 +122,58 @@ export const calculators: CalculatorDef[] = [
       { key: 'frontCac', label: '前端获客成本', unit: '元/单', defaultValue: 0, min: 0, step: 1, hint: '底稿案例先假设无额外变动成本' },
       { key: 'frontDelivery', label: '前端交付成本', unit: '元/单', defaultValue: 0, min: 0, step: 0.1, hint: '底稿案例假设前端无额外变动成本' },
       { key: 'convertRate', label: '后端付费转化率', unit: '%', defaultValue: 5, min: 0, max: 100, step: 0.5, hint: '底稿案例：假设 5%' },
-      { key: 'backendArpu', label: '后端客单价', unit: '元', defaultValue: 300, min: 0, step: 10, hint: '底稿案例按「后端贡献利润 300 元/人」理解时，可将毛利率设为 100%' },
-      { key: 'backendMargin', label: '后端毛利率', unit: '%', defaultValue: 100, min: 0, max: 100, step: 1 },
-      { key: 'repeat', label: '平均复购次数', unit: '次', defaultValue: 1, min: 0.1, step: 0.1 },
+      { key: 'backendPerPayer', label: '后端贡献利润/人', unit: '元', defaultValue: 300, min: 0, step: 10, hint: '底稿案例按每人 300 元贡献利润' },
+      { key: 'repeat', label: '平均复购次数', unit: '次', defaultValue: 1, min: 0, step: 0.1 },
       { key: 'frontVolume', label: '前端销售单数', unit: '单', defaultValue: 500, min: 0, step: 10 },
       { key: 'fixedCost', label: '固定投入（开发 + 人工等）', unit: '元', defaultValue: 65000, min: 0, step: 1000, hint: '底稿案例：开发 5,000 + 其他固定 60,000' },
     ],
     outputs: [
       { key: 'frontRevenue', label: '前端流水', unit: '元', format: 'money' },
+      { key: 'frontContribution', label: '前端贡献（流水 − 变动成本）', unit: '元', format: 'money' },
+      { key: 'backPayers', label: '后端付费客户', unit: '人', format: 'number' },
       { key: 'backProfit', label: '后端贡献利润', unit: '元', format: 'money' },
-      { key: 'totalContribution', label: '前端 + 后端合计', unit: '元', format: 'money' },
+      { key: 'totalContribution', label: '前端 + 后端合计贡献', unit: '元', format: 'money' },
       { key: 'afterFixed', label: '扣除固定投入后', unit: '元', format: 'money' },
-      { key: 'requiredPerPayer', label: '覆盖固定投入所需后端利润/人', unit: '元', format: 'money' },
-      { key: 'requiredConvertRate', label: '打平所需转化率', unit: '%', format: 'percent' },
+      { key: 'requiredPerPayer', label: '覆盖固定投入所需后端贡献/人', unit: '元', format: 'money' },
+      { key: 'requiredConvertRate', label: '打平所需转化率', unit: '%', format: 'percent2' },
     ],
     compute: (v) => {
-      const orders = Math.max(v.frontVolume, 1)
-      const frontLossPerOrder = v.frontCac + v.frontDelivery - v.frontPrice
+      const orders = Math.max(v.frontVolume, 0)
+      const fixed = Math.max(v.fixedCost, 0)
       const frontRevenue = v.frontPrice * orders
-      const backProfit = pct(v.convertRate) * v.backendArpu * pct(v.backendMargin) * v.repeat * orders
-      const total = frontRevenue - v.frontDelivery * orders - v.frontCac * orders + backProfit
+      const frontVariable = (v.frontCac + v.frontDelivery) * orders
+      const frontContribution = frontRevenue - frontVariable
+      const perPayer = v.backendPerPayer * Math.max(v.repeat, 0)
       const backPayers = pct(v.convertRate) * orders
-      const denom = v.backendArpu * pct(v.backendMargin) * v.repeat
+      const backProfit = backPayers * perPayer
+      const total = frontContribution + backProfit
+      // 后端需要补上的部分 = 固定投入 − 前端贡献（不是总缺口，避免把已有后端利润重复扣除）
+      const neededFromBackend = fixed - frontContribution
+      const requiredRate =
+        orders > 0 && perPayer > 0 ? ((fixed - frontContribution) / (orders * perPayer)) * 100 : Number.POSITIVE_INFINITY
       return {
         frontRevenue,
+        frontContribution,
+        backPayers,
         backProfit,
         totalContribution: total,
-        afterFixed: total - v.fixedCost,
-        // 用后端贡献覆盖固定投入缺口所需的单客后端利润
-        requiredPerPayer: backPayers > 0 ? Math.max(v.fixedCost - (frontRevenue - frontLossPerOrder * orders - v.frontPrice * orders), 0) / backPayers : 0,
-        requiredConvertRate: denom > 0 ? (Math.max(-frontLossPerOrder, 0) * orders / denom / orders) * 100 : 0,
+        afterFixed: total - fixed,
+        // 用现有前端贡献与付费人数，摊到每位后端付费客户上的缺口
+        requiredPerPayer:
+          neededFromBackend <= 0
+            ? 0
+            : backPayers > 0
+              ? neededFromBackend / backPayers
+              : Number.POSITIVE_INFINITY,
+        requiredConvertRate: requiredRate <= 0 ? 0 : requiredRate,
       }
     },
     notes: [
-      '底稿案例：500 单 × 9.9 = 4,950 元前端流水；5% 转化 → 25 人；后端贡献 300 元/人 → 7,500 元。',
-      '固定投入 5,000 + 60,000 = 65,000 元时，简化差额为 4,950 + 7,500 − 65,000 = −52,550 元。',
-      '若维持 25 位后端付费客户，覆盖固定投入所需平均后端贡献约为 (65,000 − 4,950) / 25 ≈ 2,402 元/人。',
-      '这些数字是演示假设，不是真实工资、销量或转化率；后端必须用「贡献利润」而非流水参与计算。',
+      '打平转化率 =（固定投入 − 前端贡献）÷（前端单数 × 每人后端贡献）；结果超过 100% 表示按当前结构不可实现。',
+      '底稿案例：500 单 × 9.9 = 4,950 元前端流水；5% 转化 → 25 人 × 300 元 = 7,500 元。',
+      '固定投入 65,000 元时差额为 4,950 + 7,500 − 65,000 = −52,550 元；需要 200.17 位付费客户，转化率约 40.03%。',
+      '按现有 25 位付费客户计算，缺口 60,050 元 → 需 2,402 元/人的后端贡献。',
+      '全部为演示假设；后端必须用贡献利润而不是流水参与计算，且前端获客/交付成本不能被忽略。',
     ],
   },
   {
