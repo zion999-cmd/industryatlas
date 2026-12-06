@@ -1,0 +1,180 @@
+import type { AtlasIndex } from './atlas'
+import { viewNodeIds } from './atlas'
+import type { Domain } from './types'
+
+export interface ValidationIssue {
+  level: 'error' | 'warn'
+  code: string
+  message: string
+}
+
+const PLACEHOLDER_PATTERNS = [/lorem ipsum/i, /待补充/, /\bTODO\b/, /\bTBD\b/, /占位/]
+
+const MIN_PLAIN = 12
+const MIN_PRO = 20
+
+/**
+ * 知识数据校验：结构完整、无悬空引用、无断裂路径、无占位内容。
+ * 在应用启动（开发态）与测试中执行，保证知识数据不会静默腐坏。
+ */
+export function validateDomain(domain: Domain, atlas: AtlasIndex): ValidationIssue[] {
+  const issues: ValidationIssue[] = []
+  const err = (code: string, message: string) => issues.push({ level: 'error', code, message })
+  const warn = (code: string, message: string) => issues.push({ level: 'warn', code, message })
+
+  const ids = new Set<string>()
+  const required = ['id', 'name', 'en', 'type', 'clusterId', 'plain', 'pro', 'certainty'] as const
+
+  for (const e of domain.entities) {
+    for (const field of required) {
+      if (!e[field] || String(e[field]).trim() === '') {
+        err('entity.missing-field', `实体 ${e.id || '(no id)'} 缺少字段 ${field}`)
+      }
+    }
+    if (ids.has(e.id)) err('entity.duplicate-id', `实体 id 重复：${e.id}`)
+    ids.add(e.id)
+
+    if (!atlas.clusterById.has(e.clusterId)) {
+      err('entity.unknown-cluster', `实体 ${e.id} 的 clusterId 不存在：${e.clusterId}`)
+    }
+    if (!atlas.typeById.has(e.type)) {
+      err('entity.unknown-type', `实体 ${e.id} 的 type 不存在：${e.type}`)
+    }
+    if (e.levelId && !atlas.levelById.has(e.levelId)) {
+      err('entity.unknown-level', `实体 ${e.id} 的 levelId 不存在：${e.levelId}`)
+    }
+    if (e.plain.trim().length < MIN_PLAIN) {
+      err('entity.plain-too-short', `实体 ${e.id} 的通俗解释太短（${e.plain.trim().length} 字）`)
+    }
+    if (e.pro.trim().length < MIN_PRO) {
+      err('entity.pro-too-short', `实体 ${e.id} 的专业解释太短（${e.pro.trim().length} 字）`)
+    }
+    for (const text of [e.plain, e.pro, e.name]) {
+      if (PLACEHOLDER_PATTERNS.some((p) => p.test(text))) {
+        err('entity.placeholder', `实体 ${e.id} 存在占位内容：${text.slice(0, 30)}`)
+      }
+    }
+    for (const id of [...(e.profile?.relatedConcepts ?? []), ...(e.profile?.cases ?? [])]) {
+      if (!atlas.entityById.has(id)) {
+        err('entity.unknown-reference', `实体 ${e.id} 引用了不存在的节点：${id}`)
+      }
+    }
+    e.profile?.chain?.stages.forEach((stage) => {
+      stage.nodeIds.forEach((id) => {
+        if (!atlas.entityById.has(id)) {
+          err('chain.unknown-node', `实体 ${e.id} 的经营链路引用了不存在的节点：${id}`)
+        }
+      })
+    })
+  }
+
+  const relSeen = new Set<string>()
+  for (const rel of domain.relations) {
+    if (!atlas.entityById.has(rel.from)) {
+      err('relation.unknown-source', `关系来源不存在：${rel.from} → ${rel.to}`)
+    }
+    if (!atlas.entityById.has(rel.to)) {
+      err('relation.unknown-target', `关系目标不存在：${rel.from} → ${rel.to}`)
+    }
+    if (!atlas.kindById.has(rel.kind)) {
+      err('relation.unknown-kind', `关系统型不存在：${rel.kind}（${rel.from} → ${rel.to}）`)
+    }
+    if (!rel.plain || rel.plain.length < 6) {
+      err('relation.plain-too-short', `关系缺少通俗说明：${rel.from} → ${rel.to}`)
+    }
+    if (rel.from === rel.to) {
+      err('relation.self-loop', `关系自环：${rel.from}`)
+    }
+    const key = `${rel.from}|${rel.to}|${rel.kind}`
+    if (relSeen.has(key)) warn('relation.duplicate', `重复关系：${key}`)
+    relSeen.add(key)
+  }
+
+  for (const view of domain.views) {
+    if (domain.views.filter((v) => v.id === view.id).length > 1) {
+      err('view.duplicate-id', `视角 id 重复：${view.id}`)
+    }
+    const nodeIds = viewNodeIds(atlas, view)
+    if (nodeIds.length === 0 && !view.columns) {
+      err('view.empty', `视角 ${view.id} 没有任何节点`)
+    }
+    if (nodeIds.length < 4) warn('view.tiny', `视角 ${view.id} 只有 ${nodeIds.length} 个节点`)
+    if (view.columns) {
+      const inColumns = new Set(view.columns.flatMap((c) => c.nodeIds))
+      for (const id of inColumns) {
+        if (!atlas.entityById.has(id)) err('view.unknown-node', `视角 ${view.id} 的列引用了不存在的节点：${id}`)
+      }
+      for (const col of view.columns) {
+        if (col.nodeIds.length === 0) err('view.empty-column', `视角 ${view.id} 存在空列：${col.title}`)
+        if (!col.title.trim()) err('view.column-no-title', `视角 ${view.id} 存在无标题的列`)
+      }
+    }
+    for (const kind of view.relationKinds) {
+      if (!atlas.kindById.has(kind)) err('view.unknown-kind', `视角 ${view.id} 引用了不存在的关系统型：${kind}`)
+    }
+    if (view.readingGuide.length === 0) warn('view.no-guide', `视角 ${view.id} 缺少读图说明`)
+  }
+
+  const pathIds = new Set<string>()
+  for (const path of domain.paths) {
+    if (pathIds.has(path.id)) err('path.duplicate-id', `路径 id 重复：${path.id}`)
+    pathIds.add(path.id)
+    if (path.steps.length < 3) err('path.too-short', `路径 ${path.id} 少于 3 步`)
+    path.steps.forEach((step, index) => {
+      if (!atlas.entityById.has(step.nodeId)) {
+        err('path.unknown-node', `路径 ${path.id} 第 ${index + 1} 步引用了不存在的节点：${step.nodeId}`)
+      }
+      if (!step.question || !step.insight) {
+        err('path.incomplete-step', `路径 ${path.id} 第 ${index + 1} 步缺少问题或要点`)
+      }
+    })
+  }
+
+  const calcIds = new Set<string>()
+  for (const calc of domain.calculators) {
+    if (calcIds.has(calc.id)) err('calculator.duplicate-id', `计算器 id 重复：${calc.id}`)
+    calcIds.add(calc.id)
+    if (calc.params.length === 0) err('calculator.no-params', `计算器 ${calc.id} 没有参数`)
+    if (calc.outputs.length === 0) err('calculator.no-outputs', `计算器 ${calc.id} 没有输出`)
+    const values: Record<string, number> = {}
+    calc.params.forEach((p) => (values[p.key] = p.defaultValue))
+    try {
+      const result = calc.compute(values)
+      for (const out of calc.outputs) {
+        if (typeof result[out.key] !== 'number' || Number.isNaN(result[out.key])) {
+          err('calculator.bad-output', `计算器 ${calc.id} 输出 ${out.key} 不是有效数字`)
+        }
+      }
+    } catch (e) {
+      err('calculator.throws', `计算器 ${calc.id} 默认参数下计算失败：${(e as Error).message}`)
+    }
+    if (calc.notes.length === 0) warn('calculator.no-notes', `计算器 ${calc.id} 缺少使用提醒`)
+  }
+
+  // 覆盖度：每个层级至少 3 个节点；每个关系统型至少被使用一次
+  for (const level of domain.meta.levels.filter((l) => l.id !== 'X')) {
+    const count = domain.entities.filter((e) => e.levelId === level.id).length
+    if (count < 3) err('coverage.level', `层级 ${level.id} 只有 ${count} 个节点，覆盖不足`)
+  }
+  for (const group of domain.meta.relationGroups) {
+    for (const kind of group.kinds) {
+      if (!domain.relations.some((r) => r.kind === kind.id)) {
+        warn('coverage.relation-kind', `关系统型 ${kind.id} 未被任何关系使用`)
+      }
+    }
+  }
+  // 每个实体都应至少有一条关系（不允许孤岛）
+  for (const e of domain.entities) {
+    const degree =
+      (atlas.outgoing.get(e.id)?.length ?? 0) + (atlas.incoming.get(e.id)?.length ?? 0)
+    if (degree === 0) warn('entity.isolated', `实体 ${e.id} 没有任何关系，成为孤岛`)
+  }
+
+  return issues
+}
+
+export function formatIssues(issues: ValidationIssue[]): string {
+  return issues
+    .map((i) => `${i.level === 'error' ? '✗' : '!'} [${i.code}] ${i.message}`)
+    .join('\n')
+}

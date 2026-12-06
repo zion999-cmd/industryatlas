@@ -21,3 +21,6 @@ npm-debug.log*
 .vite/
 *.tsbuildinfo
 docs/screenshots/local-*
+
+# 交付物需要可复现的依赖树（覆盖全局 ignore）
+!package-lock.json
